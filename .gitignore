@@ -1,0 +1,16 @@
+# Retail copyrighted game assets & generated packages (never commit)
+assets/ra2_retail/
+assets/hd_dump/
+packages/
+dist/
+tools/
+
+# Forked VERA20K engine repository (managed as its own git repo on branch cnc-v2.5)
+engine/
+
+# Build & runtime artifacts
+target/
+logs/
+*.log
+.DS_Store
+Thumbs.db
