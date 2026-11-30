@@ -34,10 +34,11 @@ if (Test-Path $i18nDir) {
 
 $configPath = "$distDir\config.toml"
 if (-not (Test-Path $configPath)) {
-    $cfg = Get-Content "$engineDir\config.toml.example" -Raw
+    $cfg = Get-Content "$engineDir\config.toml.example" -Encoding UTF8 -Raw
     $cfg = $cfg -replace 'ra2_dir = "C:/Westwood/RA2"', "ra2_dir = `"$Ra2Dir`""
     $cfg = $cfg -replace '# settings_dir = "\."', 'settings_dir = "."'
-    Set-Content -Path $configPath -Value $cfg -Encoding UTF8
+    $cfg = $cfg -replace '# mod = "MyMod"', 'mods = ["CNC_HD", "Mod_BakuPact", "Mod_Scrin", "Mod_TechPowers", "Mod_TiberiumVeins", "Mod_SmartAI"]'
+    [System.IO.File]::WriteAllText($configPath, $cfg, [System.Text.UTF8Encoding]::new($false))
 }
 
 Write-Output "Assembled runnable directory: $distDir"

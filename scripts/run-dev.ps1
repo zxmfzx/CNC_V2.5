@@ -1,21 +1,29 @@
 param(
     [switch]$RA2,
-    [string]$Mod = ""
+    [switch]$NoMod,
+    [string[]]$Mods = @()
 )
 
-$engineDir = Join-Path $PSScriptRoot "..\engine"
-$exe = Join-Path $engineDir "target\fast\vera20k.exe"
+$root = Split-Path -Parent $PSScriptRoot
+$distDir = Join-Path $root "dist\CNC_V2.5"
+$exe = Join-Path $distDir "vera20k.exe"
 
 if (-not (Test-Path $exe)) {
-    Write-Error "vera20k.exe not found at $exe. Please build the engine first."
+    Write-Error "vera20k.exe not found at $exe. Run scripts/package-dist.ps1 after building the engine."
     exit 1
 }
 
 $argsList = @()
 if ($RA2) { $argsList += "-ra2" }
-if ($Mod) { $argsList += @("--mod", $Mod) }
+if ($NoMod) {
+    $argsList += "--no-mod"
+} elseif ($Mods.Count -gt 0) {
+    foreach ($m in $Mods) {
+        if ($m) { $argsList += @("--mod", $m) }
+    }
+}
 
-Push-Location $engineDir
+Push-Location $distDir
 try {
     & $exe @argsList
 } finally {
