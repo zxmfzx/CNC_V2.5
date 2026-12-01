@@ -349,8 +349,6 @@ def _cmd_events(args):
 
 
 HIGH_SALIENCE_EVENTS = {
-    "human_said",
-    "ai_said",
     "own_base_attacked",
     "harvester_lost",
     "own_building_lost",
@@ -505,6 +503,10 @@ def _cmd_act(args):
 
     save_memory(house, mem)
     print(json.dumps(receipt, ensure_ascii=False, indent=2))
+    if getattr(args, "wait", None) is not None:
+        wait_args = argparse.Namespace(house=house, timeout=float(args.wait), immediate=False)
+        print("", flush=True)
+        _cmd_wait(wait_args)
 
 
 def main():
@@ -583,6 +585,7 @@ def main():
     p_ac.add_argument("--house", default=None)
     p_ac.add_argument("--json", default=None, help="Unified JSON action object (relaxed quoting supported)")
     p_ac.add_argument("--file", default=None, help="Read unified JSON action object from file")
+    p_ac.add_argument("--wait", type=float, default=None, help="Immediately wait up to N seconds for next salient event & print Delta Brief")
     p_ac.set_defaults(func=_cmd_act)
 
     args = parser.parse_args()

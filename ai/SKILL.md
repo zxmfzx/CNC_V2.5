@@ -101,7 +101,7 @@ python cnc_skill_cli.py act --house Computer1 --json '{
 }'
 ```
 
-*(PowerShell tip: `--json` supports relaxed unquoted keys, or write JSON to a temp file and pass `--file path.json`.)*
+*(PowerShell tip: `--json` supports relaxed unquoted keys, or write JSON to a temp file and pass `--file path.json`. Add `--wait 5` directly to `act` — e.g. `python cnc_skill_cli.py act --house Computer1 --file act.json --wait 5` — to execute your action AND immediately wait for the next event in ONE single shell call!)*
 
 ### Supported `orders` Actions
 `deploy_mcv`, `produce {type_id, count}`, `cancel_production {type_id, all}`,

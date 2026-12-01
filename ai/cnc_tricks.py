@@ -65,12 +65,13 @@ class HumanlikeLayer:
 
     # ------------------------------------------------------------------ chat
     def _say(self, event: str, now: float, strategy: dict[str, Any], force: bool = False,
-             scope: str = "all", detail: dict[str, Any] | None = None) -> None:
+             scope: str = "all", detail: dict[str, Any] | None = None, log_event: bool = True) -> None:
         card = cnc_personas.card(self.house)
-        ev_payload: dict[str, Any] = {"t": time.time(), "event": event}
-        if detail:
-            ev_payload.update(detail)
-        append_event(self.house, ev_payload)
+        if log_event:
+            ev_payload: dict[str, Any] = {"t": time.time(), "event": event}
+            if detail:
+                ev_payload.update(detail)
+            append_event(self.house, ev_payload)
         if not card or not strategy.get("auto_chat", True):
             return
         # Yield canned fallback lines when the LLM commander is actively chatting itself.
@@ -125,9 +126,9 @@ class HumanlikeLayer:
             text = str(line.get("text", ""))
             card = cnc_personas.card(self.house)
             if card and card["persona_id"] == "fragile" and any(k in text for k in ("加油", "别怕", "没事", "稳住")):
-                self._say("comforted", now, strategy, force=True)
+                self._say("comforted", now, strategy, force=True, log_event=False)
             else:
-                self._say("human_said", now, strategy)
+                self._say("human_said", now, strategy, log_event=False)
         self.chat_seq = max(self.chat_seq, int(resp.get("last_seq", self.chat_seq)))
 
     # ---------------------------------------------------------------- events
