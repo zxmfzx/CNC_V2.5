@@ -1,11 +1,15 @@
 ﻿param(
-    [string]$Profile = "fast",
+    [string]$Profile = "dist",
     [string]$Ra2SourceDir = "",
     [switch]$Portable = $true,
     [switch]$CreateZip = $false,
     [switch]$CreatePatchZip = $false,
+    [switch]$CreateBase7z = $false,
+    [switch]$CreateHdPack7z = $false,
     [string]$ZipPath = "",
-    [string]$PatchZipPath = ""
+    [string]$PatchZipPath = "",
+    [string]$Base7zPath = "",
+    [string]$HdPack7zPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,10 +23,16 @@ if ([string]::IsNullOrWhiteSpace($Ra2SourceDir)) {
     $Ra2SourceDir = Join-Path $root "assets\ra2_retail"
 }
 if ([string]::IsNullOrWhiteSpace($ZipPath)) {
-    $ZipPath = Join-Path $root "dist\CNC_V2.5.zip"
+    $ZipPath = Join-Path $root "dist\CNC_V2.5.7z"
 }
 if ([string]::IsNullOrWhiteSpace($PatchZipPath)) {
-    $PatchZipPath = Join-Path $root "dist\CNC_V2.5_升级补丁.zip"
+    $PatchZipPath = Join-Path $root "dist\CNC_V2.5_升级补丁.7z"
+}
+if ([string]::IsNullOrWhiteSpace($Base7zPath)) {
+    $Base7zPath = Join-Path $root "dist\CNC_V2.5_基础联机版.7z"
+}
+if ([string]::IsNullOrWhiteSpace($HdPack7zPath)) {
+    $HdPack7zPath = Join-Path $root "dist\CNC_HD_高清材质包.7z"
 }
 
 if (-not (Test-Path $exeSrc)) {
@@ -119,7 +129,7 @@ foreach ($transient in @("replays", "MapPreviews", "wasm-storage", "saves", "log
 Get-ChildItem -Path "$distDir\Maps" -Filter "*.installed" -Force -ErrorAction SilentlyContinue | Remove-Item -Force
 
 $veraIniPath = "$distDir\VERA.INI"
-if ($CreateZip -or $CreatePatchZip -or -not (Test-Path $veraIniPath)) {
+if ($CreateZip -or $CreatePatchZip -or $CreateBase7z -or -not (Test-Path $veraIniPath)) {
     $veraIni = @(
         "[Intro]",
         "Play=no",
@@ -225,17 +235,17 @@ $readmeText = @(
 Write-Output "Assembled self-contained directory: $distDir"
 Get-ChildItem $distDir | Select-Object Name, @{N='Type';E={if($_.PSIsContainer){'Dir'}else{'File'}}} | Format-Table -AutoSize
 
-# 7. Optional upgrade patch .zip (excludes ra2_retail and VERA.INI so player settings are preserved)
+# 7. Optional upgrade patch .7z (solid LZMA2; excludes ra2_retail, CNC_HD, and VERA.INI)
 if ($CreatePatchZip) {
     $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
     if (-not $sevenZip) {
-        Write-Error "7z.exe is required to build ZIP archives cleanly."
+        Write-Error "7z.exe is required to build .7z archives cleanly."
         exit 1
     }
     if (Test-Path $PatchZipPath) {
         Remove-Item -LiteralPath $PatchZipPath -Force
     }
-    Write-Host "Creating upgrade patch ZIP archive: $PatchZipPath ..."
+    Write-Host "Creating upgrade patch 7z archive (LZMA2 solid): $PatchZipPath ..."
     Push-Location $distDir
     try {
         $patchEntries = @(
@@ -251,7 +261,7 @@ if ($CreatePatchZip) {
             "Maps",
             "Terrain"
         ) | Where-Object { Test-Path $_ }
-        & $sevenZip.Source a -tzip -mx=5 -mmt=on -mcu=on "-x!Mods\CNC_HD" "-x!Mods\CNC_HD\*" $PatchZipPath @patchEntries
+        & $sevenZip.Source a -t7z -m0=lzma2 -mx=7 -ms=on -md=64m -mmt=on "-x!Mods\CNC_HD" "-x!Mods\CNC_HD\*" $PatchZipPath @patchEntries
         if ($LASTEXITCODE -ne 0) {
             Write-Error "7z patch archive creation failed with exit code $LASTEXITCODE"
             exit 1
@@ -263,22 +273,67 @@ if ($CreatePatchZip) {
     Write-Output ("Created upgrade patch archive: {0} ({1} MB)" -f $patchItem.FullName, [math]::Round($patchItem.Length / 1MB, 2))
 }
 
-# 8. Optional single-file full .zip packaging via 7-Zip (ZIP64 compatible for >4GB archives)
+# 8. Optional base multiplayer .7z (everything except Mods/CNC_HD for ultra-fast download)
+if ($CreateBase7z) {
+    $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
+    if (-not $sevenZip) {
+        Write-Error "7z.exe is required to build .7z archives cleanly."
+        exit 1
+    }
+    if (Test-Path $Base7zPath) {
+        Remove-Item -LiteralPath $Base7zPath -Force
+    }
+    Write-Host "Creating base multiplayer 7z archive (LZMA2 solid, no CNC_HD): $Base7zPath ..."
+    & $sevenZip.Source a -t7z -m0=lzma2 -mx=6 -ms=on -md=64m -mmt=on "-x!CNC_V2.5\Mods\CNC_HD" "-x!CNC_V2.5\Mods\CNC_HD\*" $Base7zPath $distDir
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "7z base archive creation failed with exit code $LASTEXITCODE"
+        exit 1
+    }
+    $baseItem = Get-Item $Base7zPath
+    Write-Output ("Created base multiplayer archive: {0} ({1} GB)" -f $baseItem.FullName, [math]::Round($baseItem.Length / 1GB, 2))
+}
+
+# 9. Optional standalone CNC_HD texture pack .7z (drop-in into CNC_V2.5/)
+if ($CreateHdPack7z) {
+    $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
+    if (-not $sevenZip) {
+        Write-Error "7z.exe is required to build .7z archives cleanly."
+        exit 1
+    }
+    if (Test-Path $HdPack7zPath) {
+        Remove-Item -LiteralPath $HdPack7zPath -Force
+    }
+    Write-Host "Creating standalone CNC_HD texture pack 7z archive: $HdPack7zPath ..."
+    Push-Location $distDir
+    try {
+        & $sevenZip.Source a -t7z -m0=lzma2 -mx=6 -ms=on -md=64m -mmt=on $HdPack7zPath "Mods\CNC_HD"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "7z HD pack creation failed with exit code $LASTEXITCODE"
+            exit 1
+        }
+    } finally {
+        Pop-Location
+    }
+    $hdItem = Get-Item $HdPack7zPath
+    Write-Output ("Created CNC_HD texture pack archive: {0} ({1} MB)" -f $hdItem.FullName, [math]::Round($hdItem.Length / 1MB, 2))
+}
+
+# 10. Optional single-file full .7z packaging (LZMA2 solid, includes optimized CNC_HD)
 if ($CreateZip) {
     $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
     if (-not $sevenZip) {
-        Write-Error "7z.exe is required to build a >4GB ZIP64 archive cleanly."
+        Write-Error "7z.exe is required to build .7z archives cleanly."
         exit 1
     }
     if (Test-Path $ZipPath) {
         Remove-Item -LiteralPath $ZipPath -Force
     }
-    Write-Host "Creating single distributable ZIP archive: $ZipPath ..."
-    & $sevenZip.Source a -tzip -mx=3 -mmt=on -mcu=on $ZipPath $distDir
+    Write-Host "Creating full distributable 7z archive (LZMA2 solid): $ZipPath ..."
+    & $sevenZip.Source a -t7z -m0=lzma2 -mx=6 -ms=on -md=64m -mmt=on $ZipPath $distDir
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "7z archive creation failed with exit code $LASTEXITCODE"
+        Write-Error "7z full archive creation failed with exit code $LASTEXITCODE"
         exit 1
     }
     $zipItem = Get-Item $ZipPath
-    Write-Output ("Created distributable archive: {0} ({1} GB)" -f $zipItem.FullName, [math]::Round($zipItem.Length / 1GB, 2))
+    Write-Output ("Created full distributable archive: {0} ({1} GB)" -f $zipItem.FullName, [math]::Round($zipItem.Length / 1GB, 2))
 }

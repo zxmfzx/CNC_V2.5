@@ -13,6 +13,7 @@ import argparse
 import json
 import math
 import os
+import random
 import signal
 import sys
 import time
@@ -228,6 +229,11 @@ class TacticalExecutor:
         strategy = load_strategy(target_house)
         actions: list[dict[str, Any]] = []
         now = time.monotonic()
+        llm_active = (
+            strategy.get("control_mode", "autonomous") == "autonomous"
+            and (time.time() - float(strategy.get("llm_last_seen") or 0.0)) < 45.0
+        )
+        manual_army = bool(strategy.get("manual_army")) and llm_active
 
         own_buildings = state.get("own_buildings", [])
         own_units = state.get("own_units", [])
@@ -355,14 +361,14 @@ class TacticalExecutor:
                 self.last_oil_capture_time = now
                 actions.append({"type": "capture", "unit_ids": [eng["id"]], "target_id": tgt["id"]})
 
-        # 3. Production planning (throttled to ~0.6s for snappy macro without double-queuing)
-        if now - self.last_produce_time >= 0.6:
+        # 3. Production planning (human-jittered ~0.6-0.9s cadence)
+        if now - self.last_produce_time >= 0.6 + random.uniform(0.0, 0.3):
             self.last_produce_time = now
             queued_by_cat: dict[str, list[str]] = {}
             for q in queues:
                 queued_by_cat.setdefault(q["category"], []).append(q["type_id"])
 
-            # Detect faction power plant to pick sensible fallback opening when LLM hasn't set build_order yet
+            # Detect faction power plant for emergency low-power protection (or opening fallback before LLM wakes up)
             faction_power = pick_available(POWER_PLANTS, buildable_ids)
 
             # 3a. Building / Defense queue
@@ -377,10 +383,13 @@ class TacticalExecutor:
                     if faction_power and credits >= buildable_map[faction_power]["cost"]:
                         next_building = faction_power
 
-                # Walk LLM build_order (or faction default opening)
+                # Walk LLM build_order (only use faction default opening if LLM hasn't taken over yet)
                 if not next_building:
-                    order = strategy.get("build_order") or (
-                        DEFAULT_OPENING_BY_POWER.get(faction_power, []) if faction_power else []
+                    llm_bo = strategy.get("build_order")
+                    order = (
+                        llm_bo
+                        if (llm_bo or llm_active)
+                        else (DEFAULT_OPENING_BY_POWER.get(faction_power, []) if faction_power else [])
                     )
                     # Count required occurrences along build_order
                     needed_so_far: dict[str, int] = {}
@@ -458,12 +467,14 @@ class TacticalExecutor:
                 actions.append({"type": "produce", "type_id": harv_type, "count": 1})
                 spendable -= buildable_map[harv_type]["cost"]
 
-            # Army mix from LLM (or faction default)
-            unit_mix = strategy.get("unit_mix") or (
-                DEFAULT_MIX_BY_POWER.get(faction_power, {}) if faction_power else {}
-            )
-            # Meme playstyle: synthesize single-unit mix ONLY if LLM hasn't already chosen a unit_mix.
-            if not strategy.get("unit_mix") and (
+            # Army mix from LLM (only fall back to faction default when LLM is not actively driving)
+            llm_mix = strategy.get("unit_mix")
+            if llm_mix or llm_active:
+                unit_mix = llm_mix or {}
+            else:
+                unit_mix = DEFAULT_MIX_BY_POWER.get(faction_power, {}) if faction_power else {}
+            # Meme playstyle fallback: only when LLM hasn't taken autonomous control yet.
+            if not llm_active and not strategy.get("unit_mix") and (
                 "mono_unit_spam" in (strategy.get("tricks") or [])
                 or (cnc_personas.card(target_house) or {}).get("playstyle_id") == "gimmick"
             ):
@@ -558,7 +569,7 @@ class TacticalExecutor:
                             }
                         )
 
-            # 7. Offensive Wave / Harass / All-In according to LLM Stance (snappier 2.5s cadence)
+            # 7. Offensive Wave / Harass / All-In (skipped when LLM owns squad tactics via `manual_army: true`)
             stance = strategy.get("stance", "boom")
             threshold = int(strategy.get("attack_threshold") or 6)
             if stance == "all_in":
@@ -567,9 +578,10 @@ class TacticalExecutor:
                 threshold = max(2, threshold // 2)
 
             if (
-                stance in ("attack", "harass", "all_in")
+                not manual_army
+                and stance in ("attack", "harass", "all_in")
                 and len(active_combat) >= threshold
-                and now - self.last_attack_time >= 2.5
+                and now - self.last_attack_time >= 2.5 + random.uniform(0.0, 0.5)
             ):
                 target_cell = strategy.get("attack_cell")
                 if not target_cell and strategy.get("attack_sector"):
@@ -604,9 +616,10 @@ class TacticalExecutor:
                         }
                     )
             elif (
-                stance != "defend"
+                not manual_army
+                and stance != "defend"
                 and active_combat
-                and now - self.last_skirmish_time >= 3.5
+                and now - self.last_skirmish_time >= 3.5 + random.uniform(0.0, 0.5)
             ):
                 # Proactive skirmish: don't let idle combat units stand frozen while building up!
                 idle_combat = [u for u in active_combat if u.get("mission") in IDLE_MISSIONS]

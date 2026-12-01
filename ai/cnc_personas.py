@@ -333,8 +333,22 @@ PLAYSTYLES: dict[str, dict[str, Any]] = {
     },
 }
 
-CHAT_COOLDOWN_S = 18.0
+CHAT_COOLDOWN_S = 7.0
+HOT_CHAT_COOLDOWN_S = 3.5
 MAX_CHARS = 40
+
+PERSONA_COOLDOWN_S: dict[str, float] = {
+    "pressure": 6.0,
+    "sarcastic": 6.0,
+    "commander": 6.0,
+    "joker": 6.0,
+    "blamer": 7.0,
+    "fragile": 7.0,
+    "stubborn": 7.5,
+    "warm": 7.5,
+    "rat": 9.0,
+    "silent": 35.0,
+}
 
 
 def _assign_path() -> Path:
@@ -397,7 +411,8 @@ def card(house: str) -> dict[str, Any] | None:
         "playstyle_summary": s["summary"],
         "strategy_preset": s["strategy"],
         "tricks": s["tricks"],
-        "chat_cooldown_s": CHAT_COOLDOWN_S,
+        "chat_cooldown_s": PERSONA_COOLDOWN_S.get(entry["persona"], CHAT_COOLDOWN_S),
+        "hot_chat_cooldown_s": 18.0 if entry["persona"] == "silent" else HOT_CHAT_COOLDOWN_S,
         "max_chars": MAX_CHARS,
     }
 

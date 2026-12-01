@@ -118,6 +118,37 @@ def strategy_path(house: str) -> Path:
     return RUNTIME_DIR / f"strategy_{safe}.json"
 
 
+def memory_path(house: str) -> Path:
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in house)
+    return RUNTIME_DIR / f"memory_{safe}.json"
+
+
+def load_memory(house: str) -> dict[str, Any]:
+    p = memory_path(house)
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {
+        "event_index": 0,
+        "chat_seq": 0,
+        "last_snapshot": None,
+        "last_plan": {},
+        "grudges": {},
+        "recent_chat": [],
+        "llm_last_chat_at": 0.0,
+    }
+
+
+def save_memory(house: str, mem: dict[str, Any]) -> None:
+    memory_path(house).write_text(
+        json.dumps(mem, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
 def executor_status_path(house: str) -> Path:
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in house)
@@ -146,6 +177,9 @@ def save_strategy(house: str, strategy: dict[str, Any]) -> dict[str, Any]:
 
 def default_strategy() -> dict[str, Any]:
     return {
+        "control_mode": "autonomous",  # autonomous (LLM drives next step) | hybrid (legacy fallback)
+        "manual_army": False,  # When True, executor does NOT run fixed-threshold blob attack waves
+        "llm_last_seen": 0.0,  # Epoch timestamp of last LLM `act` / `strategy` update
         "stance": "boom",  # boom | defend | harass | attack | all_in
         "auto_power": True,
         "auto_scout": True,
@@ -160,8 +194,137 @@ def default_strategy() -> dict[str, Any]:
         "attack_cell": None,  # Explicit [rx, ry]
         "defense_cell": None,  # Rally/defense point [rx, ry]
         "superweapon_cell": None,  # Explicit [rx, ry]
-        "notes": "Default opening: expand economy, scout fog-of-war, build balanced force.",
+        "notes": "Autonomous LLM commander: decide each next step from live delta brief.",
     }
+
+
+def snapshot_state(state: dict[str, Any]) -> dict[str, Any]:
+    h = state.get("house") or {}
+    b_counts: dict[str, int] = {}
+    for b in state.get("own_buildings", []):
+        tid = b["type_id"]
+        b_counts[tid] = b_counts.get(tid, 0) + 1
+    u_counts: dict[str, int] = {}
+    harv = 0
+    for u in state.get("own_units", []):
+        tid = u["type_id"]
+        u_counts[tid] = u_counts.get(tid, 0) + 1
+        if u.get("is_harvester"):
+            harv += 1
+    e_types: dict[str, list[str]] = {}
+    for e in state.get("visible_enemies", []):
+        own = e.get("owner", "?")
+        e_types.setdefault(own, [])
+        if e["type_id"] not in e_types[own]:
+            e_types[own].append(e["type_id"])
+    return {
+        "tick": int(state.get("tick", 0)),
+        "credits": int(h.get("credits", 0)),
+        "harvesters": harv,
+        "buildings": b_counts,
+        "units": u_counts,
+        "enemy_types": e_types,
+    }
+
+
+def compute_delta(prev: dict[str, Any] | None, cur: dict[str, Any]) -> list[str]:
+    if not prev:
+        return ["First turn of match (no previous snapshot yet)."]
+    lines: list[str] = []
+    dt_s = max(0, (cur["tick"] - prev.get("tick", 0)) // 30)
+    d_cred = cur["credits"] - prev.get("credits", 0)
+    d_harv = cur["harvesters"] - prev.get("harvesters", 0)
+    lines.append(
+        f"Elapsed: +{dt_s}s | Credits: {'+' if d_cred >= 0 else ''}${d_cred} | Harvesters: {'+' if d_harv >= 0 else ''}{d_harv}"
+    )
+
+    prev_b = prev.get("buildings") or {}
+    b_diffs = []
+    for k in sorted(set(prev_b) | set(cur["buildings"])):
+        d = cur["buildings"].get(k, 0) - prev_b.get(k, 0)
+        if d:
+            b_diffs.append(f"{'+' if d > 0 else ''}{d} {k}")
+    if b_diffs:
+        lines.append("Buildings Δ: " + ", ".join(b_diffs))
+
+    prev_u = prev.get("units") or {}
+    u_diffs = []
+    for k in sorted(set(prev_u) | set(cur["units"])):
+        d = cur["units"].get(k, 0) - prev_u.get(k, 0)
+        if d:
+            u_diffs.append(f"{'+' if d > 0 else ''}{d} {k}")
+    if u_diffs:
+        lines.append("Units Δ: " + ", ".join(u_diffs))
+
+    prev_e = prev.get("enemy_types") or {}
+    new_threats = []
+    for own, types in cur["enemy_types"].items():
+        seen = set(prev_e.get(own, []))
+        fresh = [t for t in types if t not in seen]
+        if fresh:
+            new_threats.append(f"{own} revealed {', '.join(fresh)}")
+    if new_threats:
+        lines.append("NEW ENEMY INTEL: " + "; ".join(new_threats))
+    return lines
+
+
+def format_delta_brief(
+    state: dict[str, Any],
+    strategy: dict[str, Any] | None,
+    memory: dict[str, Any],
+    new_events: list[dict[str, Any]],
+    wake_reason: str = "timeout",
+) -> str:
+    cur_snap = snapshot_state(state)
+    delta_lines = compute_delta(memory.get("last_snapshot"), cur_snap)
+    out = [f"=== TURN WAKEUP ({wake_reason}) ==="]
+    out.extend(delta_lines)
+
+    if new_events:
+        ev_strs = []
+        for ev in new_events[-10:]:
+            etype = ev.get("event", "?")
+            detail = {k: v for k, v in ev.items() if k not in ("t", "event", "index")}
+            ev_strs.append(f"{etype}({json.dumps(detail, ensure_ascii=False)})" if detail else etype)
+        out.append("New Events: " + " | ".join(ev_strs))
+
+    recent_chat = memory.get("recent_chat") or []
+    if recent_chat:
+        out.append("Recent Chat (latest 8):")
+        for c in recent_chat[-8:]:
+            tag = "[AI]" if c.get("from_llm") else "[HUMAN]"
+            scope = c.get("scope", "all")
+            out.append(f"  - {tag} {c.get('name', '?')} ({scope}): {c.get('text', '')}")
+
+    grudges = memory.get("grudges") or {}
+    if grudges:
+        top_g = sorted(grudges.items(), key=lambda kv: -kv[1])[:4]
+        out.append("Grudges: " + ", ".join(f"{k}={v}" for k, v in top_g))
+
+    last_plan = memory.get("last_plan") or {}
+    if last_plan:
+        out.append(
+            f"Your Previous Plan: goal={last_plan.get('next_goal', '-')} | reasoning={last_plan.get('reasoning', '-')}"
+        )
+
+    out.append("")
+    out.append(format_battlefield_brief(state, strategy))
+
+    # Append actionable own combat unit IDs grouped by type so LLM can issue surgical squad orders!
+    by_type: dict[str, list[dict[str, Any]]] = {}
+    for u in state.get("own_units", []):
+        if u.get("is_harvester") or u.get("is_mcv"):
+            continue
+        by_type.setdefault(u["type_id"], []).append(u)
+    if by_type:
+        out.append("Own Actionable Squads (for surgical `orders`):")
+        for tid, items in sorted(by_type.items()):
+            ids = [u["id"] for u in items[:10]]
+            cx = sum(u["cell"][0] for u in items) // len(items)
+            cy = sum(u["cell"][1] for u in items) // len(items)
+            more = f"+{len(items) - 10} more" if len(items) > 10 else ""
+            out.append(f"  - {tid} x{len(items)} @[{cx},{cy}] ids={ids}{more}")
+    return "\n".join(out)
 
 
 def format_battlefield_brief(state: dict[str, Any], strategy: dict[str, Any] | None = None) -> str:

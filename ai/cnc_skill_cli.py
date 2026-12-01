@@ -33,14 +33,19 @@ from cnc_client import (
     events_path,
     executor_status_path,
     format_battlefield_brief,
+    format_delta_brief,
     get_chat,
     get_state,
     get_status,
+    load_memory,
     load_strategy,
+    memory_path,
     read_events,
+    save_memory,
     save_strategy,
     send_actions,
     send_chat,
+    snapshot_state,
     strategy_path,
     takeover,
 )
@@ -57,13 +62,15 @@ def _parse_json_relaxed(raw: str):
         pass
     # Quote bare keys: `{stance:` or `,auto_chat:` -> `{"stance":`
     fixed = re.sub(r'([{\[,]\s*)([A-Za-z_][A-Za-z0-9_\-]*)(\s*:)', r'\1"\2"\3', s)
-    # Quote bare non-literal string values after `:` or inside `[` `,` (preserving numbers, true/false/null)
+    # Quote bare non-literal string values (including Unicode/Chinese) after `:` or inside `[` `,`
     def _quote_val(m: re.Match) -> str:
-        prefix, tok = m.group(1), m.group(2)
+        prefix, tok = m.group(1), m.group(2).strip()
+        if not tok or tok[0] in ('"', '{', '['):
+            return m.group(0)
         if tok in ("true", "false", "null") or re.fullmatch(r"-?\d+(\.\d+)?", tok):
             return prefix + tok
-        return f'{prefix}"{tok}"'
-    fixed = re.sub(r'([:\[,]\s*)([A-Za-z_][A-Za-z0-9_\-./]*)', _quote_val, fixed)
+        return f'{prefix}{json.dumps(tok, ensure_ascii=False)}'
+    fixed = re.sub(r'([:\[,]\s*)([^:\[\]{},"][^,\[\]{}"]*)', _quote_val, fixed)
     return json.loads(fixed)
 
 
@@ -251,6 +258,9 @@ def _party_watch(interval: float) -> None:
                     ep = events_path(h)
                     if ep.exists():
                         ep.unlink()
+                    mp = memory_path(h)
+                    if mp.exists():
+                        mp.unlink()
                     p = subprocess.Popen(
                         [sys.executable, str(AI_DIR / "cnc_tactical_executor.py"), "--house", h, "--interval", str(interval)],
                         cwd=str(AI_DIR),
@@ -338,6 +348,165 @@ def _cmd_events(args):
                      ensure_ascii=False, indent=2))
 
 
+HIGH_SALIENCE_EVENTS = {
+    "human_said",
+    "ai_said",
+    "own_base_attacked",
+    "harvester_lost",
+    "own_building_lost",
+    "first_enemy_contact",
+    "new_enemy_type_spotted",
+    "enemy_building_killed",
+    "superweapon_ready",
+    "oil_captured",
+    "army_ready",
+}
+
+
+def _cmd_wait(args):
+    """Event-driven wakeup: block until a high-salience event / chat arrives or timeout elapses,
+    then print a unified Delta Brief + New Events + Recent Chat + Own Squad IDs."""
+    house = args.house or ((get_status().get("llm_houses") or [None])[0])
+    if not house:
+        print(json.dumps({"ok": False, "error": "no LLM AI seat available"}))
+        sys.exit(1)
+
+    mem = load_memory(house)
+    deadline = time.monotonic() + (0.0 if args.immediate else max(0.0, float(args.timeout)))
+    wake_reason = "immediate" if args.immediate else "timeout"
+    new_events: list[dict] = []
+
+    while True:
+        st = get_status()
+        if not st.get("ok") or not st.get("in_match"):
+            print(json.dumps({"ok": False, "match_ended": True, "reason": st.get("error", "not in match")}, ensure_ascii=False))
+            return
+
+        # Poll chat directly too so even without executor delay we wake in <0.4s on human/AI messages
+        chat_resp = get_chat(house, int(mem.get("chat_seq") or 0))
+        fresh_chat = []
+        if chat_resp.get("ok"):
+            for line in chat_resp.get("lines", []):
+                mem["chat_seq"] = max(int(mem.get("chat_seq") or 0), int(line.get("seq", 0)))
+                mem.setdefault("recent_chat", []).append(line)
+                if str(line.get("house") or "") != house:
+                    fresh_chat.append(line)
+            mem["chat_seq"] = max(int(mem.get("chat_seq") or 0), int(chat_resp.get("last_seq", 0)))
+            mem["recent_chat"] = mem.get("recent_chat", [])[-12:]
+
+        ev_idx = int(mem.get("event_index") or 0)
+        evs = read_events(house, ev_idx)
+        if evs:
+            mem["event_index"] = int(evs[-1]["index"]) + 1
+            new_events.extend(evs)
+
+        salient = [e for e in new_events if e.get("event") in HIGH_SALIENCE_EVENTS]
+        if fresh_chat:
+            sender = fresh_chat[-1].get("name") or fresh_chat[-1].get("house") or "?"
+            tag = "ai_chat" if fresh_chat[-1].get("from_llm") else "human_chat"
+            wake_reason = f"{tag}:{sender}"
+            break
+        if salient:
+            wake_reason = str(salient[-1].get("event"))
+            break
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.4)
+
+    # Update grudge scores from losses/attacks
+    grudges = mem.setdefault("grudges", {})
+    for ev in new_events:
+        etype = ev.get("event")
+        who = ev.get("suspect") or ev.get("owner")
+        if who and etype in ("harvester_lost", "own_building_lost", "own_base_attacked"):
+            grudges[who] = int(grudges.get(who, 0)) + (2 if etype == "harvester_lost" else 1)
+
+    state = get_state(house)
+    if not state.get("ok"):
+        print(json.dumps(state, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    strat = load_strategy(house)
+    out = format_delta_brief(state, strat, mem, new_events, wake_reason=wake_reason)
+    mem["last_snapshot"] = snapshot_state(state)
+    save_memory(house, mem)
+    print(out)
+
+
+def _cmd_act(args):
+    """Atomic single-call turn action: record plan/reasoning + update strategy + issue surgical orders + chat."""
+    house = args.house or ((get_status().get("llm_houses") or [None])[0])
+    if not house:
+        print(json.dumps({"ok": False, "error": "no LLM AI seat available"}))
+        sys.exit(1)
+
+    raw_txt = Path(args.file).read_text(encoding="utf-8") if getattr(args, "file", None) else args.json
+    if not raw_txt:
+        print(json.dumps({"ok": False, "error": "--json or --file required"}))
+        sys.exit(1)
+    payload = _parse_json_relaxed(raw_txt)
+    if not isinstance(payload, dict):
+        print(json.dumps({"ok": False, "error": "act payload must be a JSON object"}))
+        sys.exit(1)
+
+    now = time.time()
+    mem = load_memory(house)
+    receipt: dict = {"ok": True, "house": house}
+
+    # 1. Save LLM's own reasoning & next_goal into rolling memory
+    if payload.get("reasoning") or payload.get("next_goal"):
+        mem["last_plan"] = {
+            "reasoning": str(payload.get("reasoning") or ""),
+            "next_goal": str(payload.get("next_goal") or ""),
+            "updated_at": now,
+        }
+        receipt["plan_saved"] = True
+
+    # 2. Update strategy & refresh llm_last_seen heartbeat so executor stays in autonomous reflex mode
+    strat_patch = dict(payload.get("strategy") or {})
+    strat_patch["llm_last_seen"] = now
+    strat_patch.setdefault("control_mode", "autonomous")
+    save_strategy(house, strat_patch)
+    receipt["strategy_updated"] = list(strat_patch.keys())
+
+    # 3. Execute immediate surgical orders if provided
+    orders = payload.get("orders")
+    if orders:
+        actions = orders if isinstance(orders, list) else [orders]
+        resp = send_actions(actions, house)
+        receipt["orders_sent"] = len(actions)
+        receipt["orders_ok"] = resp.get("ok", False)
+        if not resp.get("ok"):
+            receipt["orders_error"] = resp.get("error")
+
+    # 4. Send 1-2 punchy in-character chat messages if provided
+    chat_field = payload.get("chat")
+    if chat_field:
+        card = cnc_personas.card(house)
+        persona = card["persona"] if card else None
+        max_chars = int(card["max_chars"]) if card else 40
+        msgs = chat_field if isinstance(chat_field, list) else [chat_field]
+        sent_chat = []
+        for m in msgs[:2]:
+            if isinstance(m, str):
+                text, scope = m, "all"
+            elif isinstance(m, dict):
+                text = str(m.get("text") or "")
+                scope = str(m.get("scope") or "all")
+            else:
+                continue
+            text = text.strip()[:max_chars]
+            if not text:
+                continue
+            c_resp = send_chat(text, house, scope=scope, persona=persona)
+            sent_chat.append({"text": text, "scope": scope, "ok": c_resp.get("ok", False)})
+            mem["llm_last_chat_at"] = now
+        receipt["chat_sent"] = sent_chat
+
+    save_memory(house, mem)
+    print(json.dumps(receipt, ensure_ascii=False, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser(description="CNC_V2.5 LLM Commander Skill CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -403,6 +572,18 @@ def main():
     p_ev.add_argument("--since", type=int, default=0)
     p_ev.add_argument("--limit", type=int, default=20)
     p_ev.set_defaults(func=_cmd_events)
+
+    p_wa = sub.add_parser("wait", help="Event-driven wakeup: wait for salient event/chat or timeout and print Delta Brief")
+    p_wa.add_argument("--house", default=None)
+    p_wa.add_argument("--timeout", type=float, default=8.0, help="Max seconds to wait before waking (default 8s)")
+    p_wa.add_argument("--immediate", action="store_true", help="Skip waiting and print Delta Brief immediately")
+    p_wa.set_defaults(func=_cmd_wait)
+
+    p_ac = sub.add_parser("act", help="Atomic turn action: save plan + update strategy + issue orders + send chat in 1 call")
+    p_ac.add_argument("--house", default=None)
+    p_ac.add_argument("--json", default=None, help="Unified JSON action object (relaxed quoting supported)")
+    p_ac.add_argument("--file", default=None, help="Read unified JSON action object from file")
+    p_ac.set_defaults(func=_cmd_act)
 
     args = parser.parse_args()
     args.func(args)

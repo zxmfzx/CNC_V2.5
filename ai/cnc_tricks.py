@@ -21,10 +21,14 @@ import random
 import time
 from typing import Any
 
-from cnc_client import append_event, get_chat, send_chat
+from cnc_client import append_event, get_chat, load_memory, send_chat
 import cnc_personas
 
 HIGH_VALUE_HINTS = ("TECH", "CNST", "YARD", "WEAP", "ACDM", "SOPS", "AIRC", "RADR", "AIRF")
+NOTABLE_THREATS = (
+    "ZEP", "APOC", "SREF", "MGTK", "YTNK", "TELE", "YURIPR", "TANY", "BORIS",
+    "RV_KITE", "RV_MDISK", "BP_SUP", "NUKEMISL", "GAWEAT", "YAPPET", "YAGNTC",
+)
 
 
 def _dist2(a, b) -> int:
@@ -55,13 +59,23 @@ class HumanlikeLayer:
         self.mood_reported = ""
         self.used_lines: set[str] = set()
         self.prev_oil_ids: set[int] = set()
+        self.first_contact_seen = False
+        self.seen_enemy_types: set[str] = set()
+        self.army_milestone_reported = 0
 
     # ------------------------------------------------------------------ chat
     def _say(self, event: str, now: float, strategy: dict[str, Any], force: bool = False,
-             scope: str = "all") -> None:
+             scope: str = "all", detail: dict[str, Any] | None = None) -> None:
         card = cnc_personas.card(self.house)
-        append_event(self.house, {"t": time.time(), "event": event})
+        ev_payload: dict[str, Any] = {"t": time.time(), "event": event}
+        if detail:
+            ev_payload.update(detail)
+        append_event(self.house, ev_payload)
         if not card or not strategy.get("auto_chat", True):
+            return
+        # Yield canned fallback lines when the LLM commander is actively chatting itself.
+        mem = load_memory(self.house)
+        if not force and (time.time() - float(mem.get("llm_last_chat_at") or 0.0)) < 22.0:
             return
         if not force and now - self.last_chat < card["chat_cooldown_s"]:
             return
@@ -80,10 +94,34 @@ class HumanlikeLayer:
             return
         for line in resp.get("lines", []):
             self.chat_seq = max(self.chat_seq, int(line.get("seq", 0)))
-            if line.get("from_llm"):
+            sender_name = str(line.get("name") or "")
+            sender_house = str(line.get("house") or "")
+            if sender_house == self.house:
                 continue
-            append_event(self.house, {"t": time.time(), "event": "human_said",
-                                      "from": line.get("name"), "text": line.get("text")})
+            if line.get("from_llm"):
+                # Record other AI chatter so this AI can banter, flame, or back them up!
+                append_event(
+                    self.house,
+                    {
+                        "t": time.time(),
+                        "event": "ai_said",
+                        "from": sender_name or sender_house,
+                        "house": sender_house,
+                        "scope": line.get("scope", "all"),
+                        "text": line.get("text", ""),
+                    },
+                )
+                continue
+            append_event(
+                self.house,
+                {
+                    "t": time.time(),
+                    "event": "human_said",
+                    "from": sender_name,
+                    "scope": line.get("scope", "all"),
+                    "text": line.get("text", ""),
+                },
+            )
             text = str(line.get("text", ""))
             card = cnc_personas.card(self.house)
             if card and card["persona_id"] == "fragile" and any(k in text for k in ("加油", "别怕", "没事", "稳住")):
@@ -98,12 +136,52 @@ class HumanlikeLayer:
         base = h["base_center"]
         blds = {b["id"]: b for b in state.get("own_buildings", [])}
         harv = {u["id"] for u in state.get("own_units", []) if u.get("is_harvester")}
+        combat_cnt = sum(
+            1 for u in state.get("own_units", []) if not u.get("is_harvester") and not u.get("is_mcv")
+        )
         enemies = state.get("visible_enemies", [])
         e_bldg = {e["id"]: e for e in enemies if e["category"] == "building"}
 
         if not self.started and blds:
             self.started = True
             self._say("start", now, strategy, force=True)
+
+        # First enemy contact & notable new enemy unit types
+        if enemies and not self.first_contact_seen:
+            self.first_contact_seen = True
+            first_e = enemies[0]
+            append_event(
+                self.house,
+                {
+                    "t": time.time(),
+                    "event": "first_enemy_contact",
+                    "owner": first_e.get("owner"),
+                    "type_id": first_e.get("type_id"),
+                    "cell": first_e.get("cell"),
+                },
+            )
+        for e in enemies:
+            tid = e.get("type_id", "")
+            key = f"{e.get('owner')}:{tid}"
+            if key not in self.seen_enemy_types and any(tok in tid.upper() for tok in NOTABLE_THREATS):
+                self.seen_enemy_types.add(key)
+                append_event(
+                    self.house,
+                    {
+                        "t": time.time(),
+                        "event": "new_enemy_type_spotted",
+                        "owner": e.get("owner"),
+                        "type_id": tid,
+                        "cell": e.get("cell"),
+                    },
+                )
+
+        # Army readiness milestones (6 / 12 / 20)
+        for ms in (20, 12, 6):
+            if combat_cnt >= ms and self.army_milestone_reported < ms:
+                self.army_milestone_reported = ms
+                append_event(self.house, {"t": time.time(), "event": "army_ready", "count": combat_cnt})
+                break
 
         oil_ids = {i for i, b in blds.items() if b["type_id"] in ("CAOILD", "CAAIRP", "CAHOSP", "CAMACH")}
         if oil_ids - self.prev_oil_ids and self.started:
@@ -112,18 +190,41 @@ class HumanlikeLayer:
 
         lost_b = [b for i, b in self.prev_buildings.items() if i not in blds]
         if lost_b:
-            self._say("own_building_lost", now, strategy)
+            killer = enemies[0].get("owner") if enemies else None
+            self._say(
+                "own_building_lost",
+                now,
+                strategy,
+                detail={"type_id": lost_b[0]["type_id"], "suspect": killer},
+            )
         if self.prev_harvesters - harv:
-            self._say("own_unit_lost", now, strategy)
+            killer = enemies[0].get("owner") if enemies else None
+            self._say(
+                "harvester_lost",
+                now,
+                strategy,
+                detail={"lost": len(self.prev_harvesters - harv), "suspect": killer},
+            )
         # Enemy building that was low and is now gone while we had eyes nearby.
         for i, e in self.prev_enemy_bldg.items():
             if i not in e_bldg and e["hp"] / max(1, e["max_hp"]) < 0.35:
-                self._say("enemy_building_killed", now, strategy)
+                self._say(
+                    "enemy_building_killed",
+                    now,
+                    strategy,
+                    detail={"type_id": e["type_id"], "owner": e.get("owner")},
+                )
                 break
         threats = [e for e in enemies if _dist2(e["cell"], base) <= 18 * 18]
-        if threats and now - self.last_base_alarm > 40:
+        if threats and now - self.last_base_alarm > 25:
             self.last_base_alarm = now
-            self._say("own_base_attacked", now, strategy, scope="allies")
+            self._say(
+                "own_base_attacked",
+                now,
+                strategy,
+                scope="allies",
+                detail={"threats": len(threats), "owner": threats[0].get("owner")},
+            )
         for sw in state.get("superweapons", []):
             if sw.get("ready") and sw["type_id"] not in self.sw_announced:
                 self.sw_announced.add(sw["type_id"])

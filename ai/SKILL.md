@@ -1,120 +1,131 @@
 ---
 name: cnc-commander
-description: Play CNC_V2.5 (Red Alert 2 / Yuri's Revenge, 9 factions) as one or more human-like "AI 大模型" (LLM AI) seats - offline skirmish or LAN multiplayer driven from the room host's PC - under strict Fog of War, with random personas, in-character chat and real-player tricks. No API key needed; any tool-using model can run it.
+description: Play CNC_V2.5 (Red Alert 2 / Yuri's Revenge, 16 countries across 4 sides) as genuinely autonomous, human-like "AI 大模型" (LLM AI) seats — offline skirmish or LAN multiplayer driven from the room host's PC — under strict Fog of War, with event-driven wakeup, self-directed next-step decisions, high-frequency banter, and zero API keys. Works in any tool-using agent harness (Antigravity, Claude Code, Codex, Cursor, etc.).
 ---
 
-# CNC_V2.5 LLM AI Party Skill
+# CNC_V2.5 Autonomous LLM Commander Skill
 
-Use this skill when the user asks you to **play CNC_V2.5 as the "AI 大模型" seats** (vs. or with
-humans), e.g. "派代理上", "3v3 你来操控三个 AI", "AI 接管电脑位".
+Use this skill when the user asks you to **play CNC_V2.5 as the "AI 大模型" seats** (vs. or with humans), e.g. "派代理上", "3v3 你来操控三个 AI", "AI 接管电脑位".
 
-Everything runs on the **local machine** through the engine's HTTP bridge
-`http://127.0.0.1:27250` (override with env `CNC_AI_BRIDGE_PORT`). No external model API is used:
-*you* are the brain. Run all commands from `d:\Project\CNC_V2.5\ai` (or pass full paths).
+Everything runs **locally** through the engine's HTTP bridge `http://127.0.0.1:27250` (override with `CNC_AI_BRIDGE_PORT`). **No external model API key is used**: *you* (the agent harness) are the real-time commander. Run commands from `ai/` (or pass full paths to `cnc_skill_cli.py`).
 
-## 0. Hard rules (fair play, never break them)
+## 0. Hard Rules (Fair Play)
 
-1. **Only LLM AI seats are controllable.** A seat is an LLM AI seat only if the room host picked
-   **"AI 大模型"** for it in the Skirmish / LAN room (`status` → `llm_houses`). Humans and stock
-   computer AIs (Easy/Normal/Hard) return HTTP 403 - do not try to work around it.
-2. **LAN: only the room host's PC drives LLM seats.** Guests' bridges return 403. All agents run on
-   the host. Other players need nothing installed.
-3. **Strict Fog of War.** `brief`/`state` show only what the seat's own units see. Never guess hidden
-   enemy positions from anything else.
-4. Chat must stay playful: banter, memes and sarcasm are fine; **no real insults, slurs or
-   harassment**. Respect `chat_cooldown_s` and `max_chars` from your card (no spam).
+1. **Only LLM AI seats are controllable.** A seat is an LLM AI seat only if the room host picked **"AI 大模型"** (`status` → `llm_houses`). Humans and stock AIs return HTTP 403.
+2. **LAN: only the room host's PC drives LLM seats.** Guests need nothing installed.
+3. **Strict Fog of War.** `wait` / `brief` show only what your own units see. Never invent hidden enemy locations.
+4. **Playful banter only**: memes, trash-talk, bluffing, and sarcasm are encouraged; **no real slurs or harassment**.
 
-## 1. Architecture
+## 1. Architecture (Autonomous Brain + Thin Reflex Layer)
 
 ```
 room host PC
- ├─ vera20k.exe (host)  ── LAN lockstep ──► every other player (zero setup)
- │     bridge 127.0.0.1:27250  (only LLM seats, strict FoW)
- ├─ cnc_tactical_executor.py × N   (0.4 s loop per seat: economy, placement, defence,
- │                                   retreat, persona chatter, tricks/骚操作, event log)
- └─ YOU (one sub-agent per LLM seat, every 10-20 s):
-        read brief + events + chat → adjust strategy / issue surgical orders / talk in character
+ ├─ vera20k.exe (host) ── LAN lockstep ──► all peers
+ │     HTTP bridge 127.0.0.1:27250 (strict FoW)
+ ├─ cnc_tactical_executor.py × N  (0.25s thin Motor Cortex / Reflex Layer ONLY:
+ │                                  MCV deploy, building placement, brownout safety,
+ │                                  wounded kite-back, selling doomed <18% buildings,
+ │                                  and executing YOUR build_order / unit_mix)
+ └─ YOU (one sub-agent per LLM seat, event-driven 2-call loop):
+        `wait` (<0.5s wakeup on chat/combat/loss + Delta Brief)
+          → THINK like a real human player (decide exact NEXT STEP, not fixed scripts)
+          → `act` (save plan + update production + surgical squad orders + punchy chat)
 ```
 
-In LAN games the host encodes each LLM order as that seat's own native command and delegates it
-through the host's synchronized command stream, so every peer executes it on the same frame
-(no desync). Completed units leave factories deterministically inside the simulation.
+Once you call `act`, the executor enters **`control_mode: "autonomous"`** and stops forcing hardcoded openings or default army mixes — **you decide what to build, how to counter, when to split-push/flank/retreat/bluff, and what to say**.
 
-## 2. Quick start (multi-seat "party")
+## 2. Quick Start (Multi-Seat Party)
 
 ```powershell
 cd d:\Project\CNC_V2.5\ai
-python cnc_skill_cli.py status          # in_match, llm_houses e.g. ["Computer1","Computer2","Computer3"]
-python cnc_skill_cli.py party start     # draws a unique persona+playstyle card per LLM seat and
-                                        # starts one 0.4 s executor per seat
+python cnc_skill_cli.py status          # check in_match & llm_houses
+python cnc_skill_cli.py party start     # draw unique persona+playstyle cards & start 0.25s reflex executors
 ```
 
-`party start` prints `agents_needed` and one **card** per seat. If you can spawn sub-agents,
-**spawn exactly `agents_needed` sub-agents, one per seat**, and give each this skill + its house
-name + its card. Otherwise loop over the seats yourself.
+- If your harness can spawn sub-agents, **spawn 1 sub-agent per seat** (`agents_needed`), giving each this `SKILL.md` + its `house` name + its drawn card.
+- For continuous multi-match hosting: `python cnc_skill_cli.py party watch` auto-detects every new match at tick 0, rerolls fresh cards, and restarts executors cleanly.
+- Stop at match end: `python cnc_skill_cli.py party stop`.
 
-Stop at match end: `python cnc_skill_cli.py party stop`. Redraw cards: `party start --reroll`.
+## 3. The 2-Call Autonomous Commander Loop (Universal for Any Harness)
 
-## 3. Per-seat agent loop (every 10-20 s)
+Every turn is just **two shell calls**: `wait` → `act`!
+
+### Step A — Event-Driven Wakeup + Delta Brief (`wait`)
 
 ```powershell
-python cnc_skill_cli.py card    --house Computer1     # who you are (persona + playstyle + tricks)
-python cnc_skill_cli.py brief   --house Computer1     # strict-FoW tactical brief
-python cnc_skill_cli.py events  --house Computer1     # battle events since last check (use --since N)
-python cnc_skill_cli.py chat read --house Computer1 --since <last_seq>
+# Turn 0 (first turn): wake immediately
+python cnc_skill_cli.py wait --house Computer1 --immediate
+
+# Subsequent turns: wake in <0.5s on human/AI chat, base attack, harvester loss,
+# new enemy tech spotted, building lost, oil captured, superweapon ready —
+# OR after your chosen timeout (use 3-5s in hot combat, 7-10s in quiet macro):
+python cnc_skill_cli.py wait --house Computer1 --timeout 6
 ```
 
-Then act:
+`wait` returns a single compact report with:
+- **`=== TURN WAKEUP (<reason>) ===`** + exact **Delta** since your last turn (`+credits`, `Buildings Δ`, `Units Δ`, `NEW ENEMY INTEL`)
+- **`New Events`** (`human_said`, `ai_said`, `harvester_lost`, `own_base_attacked`, `new_enemy_type_spotted`, etc.)
+- **`Recent Chat`** (latest 8 human & AI messages) + **`Grudges`** (who killed your harvesters/buildings!)
+- **`Your Previous Plan`** (your own `next_goal` & `reasoning` from last turn)
+- **`TACTICAL BRIEF`** (`Buildable Now`, economy, queues, visible enemies, neutral Oil Derricks, sectors)
+- **`Own Actionable Squads`** (grouped unit IDs + centroids so you can issue surgical orders!)
+
+### Step B — Decide Your Exact Next Step & Execute Atomically (`act`)
+
+Think like a real RA2/YR player — **never repeat a fixed template**:
+- *Economy / Tech*: Should I expand to a 2nd refinery, rush War Factory, grab that neutral `CAOILD`, or climb to T3?
+- *Counter-Play*: Enemy revealed `ZEP`/`RV_KITE` → immediately switch `unit_mix` to AA (`FV`/`HTK`/`FLAKT`/`GGI`)! Enemy spamming tanks → add `SREF`/`YTNK`/`APOC` or flank their harvesters!
+- *Surgical Squad Micro (`manual_army: true`)*: Set `"manual_army": true` whenever you want full manual control of attacks (e.g. split-pushing 2 flanks, sneaking an APC+Engineer along the map edge, pulling wounded tanks back, or holding a bridge choke) instead of letting the reflex layer blob-attack.
+- *High-Frequency Human-Like Chat*: React directly to the live event, player name, unit name, or grudge!
+
+Send everything in **ONE `act` call**:
 
 ```powershell
-# Strategy for the fast executor (merge-patch)
-python cnc_skill_cli.py strategy --house Computer1 --json '{"stance":"harass","target_harvesters":3,"unit_mix":{"MTNK":6,"FV":3},"attack_sector":"E5"}'
-# Surgical orders
-python cnc_skill_cli.py order --house Computer1 --json '[{"type":"attack_target","unit_ids":[101,102],"target_id":55}]'
-# Talk in character (all / allies)
-python cnc_skill_cli.py chat send --house Computer1 --scope allies --text "别慌，我带兵来了"
+python cnc_skill_cli.py act --house Computer1 --json '{
+  "reasoning": "zhaozheng刚打爆我一辆矿车且在北路露出尤里坦克，我切防空+灰熊反推并偷下中立油井",
+  "next_goal": "补矿车+派工程师占北油井+4辆灰熊绕南路反咬",
+  "strategy": {
+    "manual_army": true,
+    "stance": "harass",
+    "target_harvesters": 3,
+    "build_order": ["GAPOWR", "GAREFN", "GAPILE", "GAWEAP", "GAAIRC", "GATECH"],
+    "unit_mix": {"MTNK": 6, "FV": 4, "ENGINEER": 1}
+  },
+  "orders": [
+    {"type": "attack_move", "unit_ids": [101, 102, 103, 104], "cell": [82, 34]}
+  ],
+  "chat": [
+    {"scope": "all", "text": "zhaozheng敢动我矿车？记小本本了"},
+    {"scope": "allies", "text": "北路有尤里坦克，我绕南边偷他家"}
+  ]
+}'
 ```
 
-### Strategy fields
-`stance` (`boom` | `defend` | `harass` | `attack` | `all_in`), `build_order` [type ids],
-`unit_mix` {type: count}, `target_harvesters`, `attack_threshold`, `attack_sector` / `attack_cell`,
-`defense_cell`, `superweapon_cell`, `scout_sectors`, `tricks` [names below],
-`auto_chat` (executor fallback lines, default true), `sell_dying_buildings` (default true), `notes`.
+*(PowerShell tip: `--json` supports relaxed unquoted keys, or write JSON to a temp file and pass `--file path.json`.)*
 
-### Order types (`order --json`)
-`deploy_mcv`, `produce {type_id,count}`, `cancel_production {type_id,all}`,
-`place_building {type_id, cell|near_cell}`, `move`, `attack_move`, `attack_target`, `guard`,
-`stop`, `scatter`, `deploy`, `capture {unit_ids,target_id}` (engineers),
-`enter {unit_ids,target_id}` (board a transport / garrison), `unload {unit_ids}`,
-`sell_building`, `repair_building`, `toggle_power`, `set_primary`, `set_rally`,
-`fire_superweapon {type_id,cell}`.
+### Supported `orders` Actions
+`deploy_mcv`, `produce {type_id, count}`, `cancel_production {type_id, all}`,
+`place_building {type_id, cell|near_cell}`, `move {unit_ids, cell}`,
+`attack_move {unit_ids, cell}`, `attack_target {unit_ids, target_id}`,
+`guard {unit_ids}`, `stop {unit_ids}`, `scatter {unit_ids}`, `deploy {unit_ids}`,
+`capture {unit_ids, target_id}`, `enter {unit_ids, target_id}`, `unload {unit_ids}`,
+`sell_building {building_id}`, `repair_building {building_id}`, `toggle_power {building_id}`,
+`set_primary {building_id}`, `set_rally {building_id, cell}`,
+`fire_superweapon {type_id, cell}`.
 
-## 4. Personas (10) × playstyles (6)
+## 4. High-Frequency Human-Like Chat & Personas
 
-Personas: **压力怪**, **阴阳怪气**, **甩锅侠**, **爹味指挥官**, **老六**, **乐子人**, **玻璃心**,
-**嘴硬哥**, **暖心队友**, **沉默大神**. Playstyles: **速推莽夫流**, **老六偷家流**,
-**断经济游击流**, **种田憋超武流**, **单兵种整活海**, **均衡运营流**.
+10 personas (**压力怪**, **阴阳怪气**, **甩锅侠**, **爹味指挥官**, **老六**, **乐子人**, **玻璃心**, **嘴硬哥**, **暖心队友**, **沉默大神**) × 6 playstyles (**速推莽夫流**, **老六偷家流**, **断经济游击流**, **种田憋超武流**, **单兵种整活海**, **均衡运营流**).
 
-Your card has `voice`, `sample_lines`, `chat_rate`, `strategy_preset`, `tricks`.
-Play like a real person:
+Make the chat feel like a real Chinese RA2 LAN room:
+- **High frequency during action, natural quiet during macro**:
+  - When woken by `human_chat`, `ai_chat`, `harvester_lost`, `own_base_attacked`, `enemy_building_killed`, or `new_enemy_type_spotted`: **reply immediately** (cooldown is only **6–8s**, or **3.5s** for hot back-and-forth!). You can send 1–2 short punchy lines (3–18 chars, e.g. `"卧槽矿车！"` / `"中路顶住我马上到"`).
+  - During calm macro with no events: stay silent ~50% of turns so it never feels like a spam bot. (**沉默大神** stays mostly silent and only drops rare 2–6 char remarks.)
+- **Be specific, never generic**: Name the actual player (`zhaozheng`), actual unit (`基洛夫`/`光棱`/`矿车`/`油井`), or actual teammate AI!
+- **AI-to-AI social dynamics**: React to `ai_said`! If another AI flames you, clap back in character; if a teammate calls for help, answer in `allies` and actually send units (or if you're **老六**, say `"在路上了"` while sneaking the enemy's back door).
+- **Bluffs & mind games**: Occasionally drop fake intel in `all` chat (e.g. `"家里全防空别来白给"`) while executing the opposite move.
 
-- **Talk on events, not on a timer**: `start`, `own_base_attacked`, `own_building_lost`,
-  `own_unit_lost`, `enemy_building_killed`, `superweapon_ready`, `sold_building`, `feint`,
-  `human_said` (a human typed - answer them!). Short lines (≤ `max_chars`), ≥ `chat_cooldown_s` apart.
-  Stay silent sometimes. The 沉默大神 almost never talks.
-- **Answer humans and act on it**: teammate says "帮我防空" → reply in character *and* change
-  `unit_mix`/orders. The 老六 may say "来了" and keep stealing instead.
-- **Use `scope:"allies"`** for team plans; use `all` for taunts and smoke screens (老六 fake news).
-- Personas never change the fair-play rules.
-
-### Tricks / 骚操作 (executor does them; you may also order them)
-`sell_dying_buildings` (sell a <20 % HP building with enemies on it), `engineer_steal`
-(engineers hug the map edge then `capture` a tech/factory/yard), `feint` (2 fast units poke the far
-side while the army hits), `kite_back` (wounded infantry fall back; vehicles always do),
-`mono_unit_spam` (meme single-unit army), `harvester_hunt` via `stance:"harass"`.
-Manual combos: load engineers into an APC with `enter`, drive along the edge, `unload`, `capture`.
-
-## 5. Faction type ids (4 RA2/YR sides · 16 playable countries via `Mod_RomanovsVengeance`)
+## 5. Faction Quick Reference (16 Countries via `Mod_RomanovsVengeance`)
 
 | Role | Allied (5) | Soviet (4 + Vietnam) | Yuri (5 sub-factions) | Baku Pact (`BP_`) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -124,15 +135,9 @@ Manual combos: load engineers into an APC with `enter`, drive along the edge, `u
 | Factory | `GAWEAP` | `NAWEAP` | `YAWEAP` | `BP_WEAP` |
 | Harvester | `CMIN` | `HARV` | `SMIN` | `BP_HARV` |
 
-RV sub-faction exclusives: Vietnam `RV_KITE` (napalm gunship), Lazarus Corps `RV_MDISK` (MagneDisk), Antarctica `RV_EAST02` (Yuri Monolith tower), Transylvania `RV_SPDR` (Mutant Spider), Lunar Eclipse `RV_LUNR` (Lunar Cosmonaut).
+RV exclusives: Vietnam `RV_KITE`, Lazarus Corps `RV_MDISK`, Antarctica `RV_EAST02`, Transylvania `RV_SPDR`, Lunar Eclipse `RV_LUNR`. Always trust `Buildable Now` in `wait`/`brief` as authoritative.
 
-Exact ids for your seat: use `brief` → "Buildable Now" (always authoritative) and each mod's
-`dist/CNC_V2.5/Mods/<Mod>/ai_archetype.json`.
+## 6. Legacy / Helper Commands (Still Available)
 
-## 6. Troubleshooting
-
-- `403 ... not an LLM AI seat` → the seat is human/stock AI. Offline skirmish only:
-  `python cnc_skill_cli.py takeover Computer1` (refused in LAN games).
-- `403 ... only by the LAN room host` → you are on a guest PC; run agents on the host.
-- `Bridge unreachable` → game not running or `CNC_AI_BRIDGE=0`.
-- Executor status/logs: `ai/runtime/executor_<house>.json`, events `ai/runtime/events_<house>.jsonl`.
+- `card --house H`, `brief --house H`, `events --house H`, `chat read|send`, `strategy --house H`, `order --house H`, `takeover H` (offline skirmish only).
+- Runtime state: `ai/runtime/memory_<house>.json`, `strategy_<house>.json`, `events_<house>.jsonl`, `executor_<house>.json`.
