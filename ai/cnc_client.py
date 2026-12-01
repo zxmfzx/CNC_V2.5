@@ -216,6 +216,11 @@ def format_battlefield_brief(state: dict[str, Any], strategy: dict[str, Any] | N
                 f"#{e['id']} {e['type_id']}@{e['cell']}({hp_pct}%)"
             )
 
+    neutral_tech_lines = [
+        f"#{n['id']} {n['type_id']}({n['name']})@{n['cell']}"
+        for n in state.get("visible_neutral_tech", [])[:8]
+    ]
+
     # Build compact 6x6 sector map
     sectors = state.get("sectors", [])
     explored_avg = (
@@ -265,6 +270,8 @@ def format_battlefield_brief(state: dict[str, Any], strategy: dict[str, Any] | N
         ),
         f"Visible Enemies (Fog-of-War): {len(state.get('visible_enemies', []))} spotted",
     ]
+    if neutral_tech_lines:
+        lines.append("Neutral Tech (Capturable): " + "; ".join(neutral_tech_lines))
     if e_by_owner:
         for own, counts in e_by_owner.items():
             lines.append(

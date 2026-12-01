@@ -146,6 +146,16 @@ def _load_mod_archetypes() -> tuple[
 ) = _load_mod_archetypes()
 
 
+ENGINEER_TYPES = ("ENGINEER", "SENGINEER", "YENGINEER", "BP_MENG")
+NEUTRAL_TECH_PRIORITY = ("CAOILD", "CAAIRP", "CAHOSP", "CAMACH", "CAOUTP", "CASLAB")
+IDLE_MISSIONS = ("Guard", "AreaGuard", "Sleep", "None", "MissionId(0)", "MissionId(5)", "MissionId(11)")
+DEFENSIVE_BASE_SW = ("ForceShieldSpecial",)
+SELF_DROP_SW = ("BP_SUP_DROP", "ParaDropSpecial", "AmerParaDropSpecial")
+SELF_ARMY_SW = ("IronCurtainSpecial",)
+RECON_SW = ("SpyPlaneSpecial", "PsychicRevealSpecial")
+PLACE_JITTER_OFFSETS = ((0, 0), (5, 0), (-5, 0), (0, 5), (0, -5), (8, 8), (-8, -8))
+
+
 def dist2(a: list[int], b: list[int]) -> int:
     return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
 
@@ -158,15 +168,22 @@ def pick_available(candidates: tuple[str, ...], buildable_ids: set[str]) -> str 
 
 
 class TacticalExecutor:
-    def __init__(self, house: str, interval: float = 0.4):
+    def __init__(self, house: str, interval: float = 0.25):
         self.house = house
         self.interval = interval
         self.running = True
         self.last_scout_time = 0.0
         self.last_attack_time = 0.0
+        self.last_skirmish_time = 0.0
         self.last_defend_time = 0.0
         self.last_retreat_time = 0.0
         self.last_produce_time = 0.0
+        self.last_oil_capture_time = 0.0
+        self.last_sw_fire: dict[str, float] = {}
+        self.place_fail_counts: dict[str, int] = {}
+        self.blocked_buildings_until: dict[str, float] = {}
+        self.engineer_targets: dict[int, int] = {}
+        self.mcv_deploy_tries = 0
         self.scout_cursor = 0
         self.retreated_until: dict[int, float] = {}
         self.cycles = 0
@@ -215,6 +232,7 @@ class TacticalExecutor:
         own_buildings = state.get("own_buildings", [])
         own_units = state.get("own_units", [])
         visible_enemies = state.get("visible_enemies", [])
+        visible_neutral_tech = state.get("visible_neutral_tech", [])
         visible_ore = state.get("visible_ore", [])
         sectors = state.get("sectors", [])
         buildable = state.get("buildable", [])
@@ -238,6 +256,7 @@ class TacticalExecutor:
         u_counts: dict[str, int] = {}
         mcvs = []
         harvesters = []
+        engineers = []
         combat_units = []
         scouts = []
         for u in own_units:
@@ -247,35 +266,97 @@ class TacticalExecutor:
                 mcvs.append(u)
             elif u.get("is_harvester"):
                 harvesters.append(u)
+            elif tid in ENGINEER_TYPES or "ENG" in tid.upper():
+                engineers.append(u)
             else:
                 combat_units.append(u)
                 if tid in SCOUT_UNITS:
                     scouts.append(u)
 
-        # 1. Deploy MCV if we have no Construction Yard
+        # 1. Deploy MCV if we have no Construction Yard (nudge 2 cells if blocked by terrain/crate)
         if not has_conyard and mcvs:
-            actions.append({"type": "deploy_mcv", "unit_id": mcvs[0]["id"]})
+            self.mcv_deploy_tries += 1
+            mcv = mcvs[0]
+            if self.mcv_deploy_tries % 4 == 0:
+                offsets = [(2, 2), (-2, 2), (2, -2), (-2, -2), (3, 0), (0, 3)]
+                dx, dy = offsets[(self.mcv_deploy_tries // 4) % len(offsets)]
+                cx, cy = mcv["cell"]
+                actions.append({"type": "move", "unit_ids": [mcv["id"]], "cell": [max(2, cx + dx), max(2, cy + dy)]})
+            else:
+                actions.append({"type": "deploy_mcv", "unit_id": mcv["id"]})
+        elif has_conyard:
+            self.mcv_deploy_tries = 0
 
-        # 2. Place any ready buildings immediately!
+        # 2. Place any ready buildings (jitter near_cell on retries; auto-cancel if permanently blocked!)
+        ready_ids = {rb["type_id"] for rb in ready_buildings}
+        for stale_tid in list(self.place_fail_counts):
+            if stale_tid not in ready_ids:
+                self.place_fail_counts.pop(stale_tid, None)
         for rb in ready_buildings:
             tid = rb["type_id"]
             cat = rb["category"]
+            tries = self.place_fail_counts.get(tid, 0)
+            if tries >= len(PLACE_JITTER_OFFSETS):
+                # Avoid deadlocking the Building/Defense queue on tight islands!
+                actions.append({"type": "cancel_production", "type_id": tid, "all": True})
+                self.place_fail_counts.pop(tid, None)
+                self.blocked_buildings_until[tid] = now + 60.0
+                continue
             near = base_center
             if tid in REFINERIES and visible_ore:
                 near = visible_ore[0]["cell"]
             elif cat == "Defense" and strategy.get("defense_cell"):
                 near = strategy["defense_cell"]
             elif cat == "Defense" and visible_enemies:
-                # Place defense leaning slightly toward nearest visible enemy
                 nearest_e = min(visible_enemies, key=lambda e: dist2(e["cell"], base_center))
                 near = [
                     int(base_center[0] * 0.75 + nearest_e["cell"][0] * 0.25),
                     int(base_center[1] * 0.75 + nearest_e["cell"][1] * 0.25),
                 ]
+            ox, oy = PLACE_JITTER_OFFSETS[tries]
+            near = [max(2, near[0] + ox), max(2, near[1] + oy)]
+            self.place_fail_counts[tid] = tries + 1
             actions.append({"type": "place_building", "type_id": tid, "near_cell": near})
 
-        # 3. Production planning (throttled to ~1.0s to avoid double-queuing)
-        if now - self.last_produce_time >= 1.0:
+        # 2b. Neutral Oil Derrick & Tech Building Capture (auto-dispatch idle engineers!)
+        nearby_neutral_tech = [
+            n
+            for n in visible_neutral_tech
+            if dist2(n["cell"], base_center) <= 34 * 34
+        ]
+        nearby_neutral_tech.sort(
+            key=lambda n: (
+                NEUTRAL_TECH_PRIORITY.index(n["type_id"])
+                if n["type_id"] in NEUTRAL_TECH_PRIORITY
+                else len(NEUTRAL_TECH_PRIORITY),
+                dist2(n["cell"], base_center),
+            )
+        )
+        # Drop stale engineer assignments
+        live_neutral_ids = {n["id"] for n in nearby_neutral_tech}
+        live_eng_ids = {e["id"] for e in engineers}
+        self.engineer_targets = {
+            eid: tid
+            for eid, tid in self.engineer_targets.items()
+            if eid in live_eng_ids and tid in live_neutral_ids
+        }
+        if nearby_neutral_tech and engineers and now - self.last_oil_capture_time >= 1.5:
+            claimed = set(self.engineer_targets.values())
+            for eng in engineers:
+                if eng["id"] in self.engineer_targets:
+                    continue
+                if eng.get("mission") not in IDLE_MISSIONS:
+                    continue
+                tgt = next((n for n in nearby_neutral_tech if n["id"] not in claimed), None)
+                if tgt is None:
+                    break
+                self.engineer_targets[eng["id"]] = tgt["id"]
+                claimed.add(tgt["id"])
+                self.last_oil_capture_time = now
+                actions.append({"type": "capture", "unit_ids": [eng["id"]], "target_id": tgt["id"]})
+
+        # 3. Production planning (throttled to ~0.6s for snappy macro without double-queuing)
+        if now - self.last_produce_time >= 0.6:
             self.last_produce_time = now
             queued_by_cat: dict[str, list[str]] = {}
             for q in queues:
@@ -317,6 +398,12 @@ class TacticalExecutor:
                         )
                         if have_cnt < needed_so_far[tid]:
                             if tid in buildable_ids:
+                                if self.blocked_buildings_until.get(tid, 0.0) > now:
+                                    continue
+                                # Avoid starving economy with a $2000 tech center while below 2 harvesters
+                                eff_h = len(harvesters) + (b_counts.get("YAREFN", 0) if faction_power == "YAPOWR" else 0)
+                                if tid in TECH_CENTERS and eff_h < 2 and credits < 2600:
+                                    break
                                 next_building = tid
                             break
 
@@ -336,17 +423,35 @@ class TacticalExecutor:
                             actions.append({"type": "produce", "type_id": tid, "count": 1})
                             break
 
-            # 3c. Unit production (Harvesters + LLM unit_mix)
+            # 3c. Unit production (Neutral Tech Engineers + Harvesters + LLM unit_mix)
             reserve = int(strategy.get("reserve_credits_for_buildings") or 0)
             spendable = credits - reserve
 
+            # Train 1 Engineer automatically when a nearby neutral Oil Derrick / Tech Building is unclaimed!
+            unclaimed_neutral = [
+                n for n in nearby_neutral_tech if n["id"] not in self.engineer_targets.values()
+            ]
+            inf_queued = queued_by_cat.get("Infantry", [])
+            eng_type = pick_available(ENGINEER_TYPES, buildable_ids)
+            if (
+                unclaimed_neutral
+                and eng_type
+                and len(engineers) + sum(1 for q in inf_queued if q in ENGINEER_TYPES) < min(2, len(nearby_neutral_tech))
+                and len(inf_queued) < 2
+                and credits >= buildable_map[eng_type]["cost"]
+            ):
+                actions.append({"type": "produce", "type_id": eng_type, "count": 1})
+                spendable -= buildable_map[eng_type]["cost"]
+
             # Harvesters first if below target_harvesters
+            # (For Yuri, deployed Slave Miners become YAREFN buildings, so count both!)
             harv_type = pick_available(HARVESTERS, buildable_ids)
             target_harv = int(strategy.get("target_harvesters") or 2)
             veh_queued = queued_by_cat.get("Vehicle", [])
+            effective_harv = len(harvesters) + (b_counts.get("YAREFN", 0) if harv_type == "SMIN" else 0)
             if (
                 harv_type
-                and len(harvesters) + veh_queued.count(harv_type) < target_harv
+                and effective_harv + veh_queued.count(harv_type) < target_harv
                 and len(veh_queued) < 2
                 and spendable >= buildable_map[harv_type]["cost"]
             ):
@@ -357,10 +462,10 @@ class TacticalExecutor:
             unit_mix = strategy.get("unit_mix") or (
                 DEFAULT_MIX_BY_POWER.get(faction_power, {}) if faction_power else {}
             )
-            # Meme playstyle: one unit type only (cheapest buildable combat infantry/vehicle).
-            if "mono_unit_spam" in (strategy.get("tricks") or []) or (
-                not strategy.get("unit_mix")
-                and (cnc_personas.card(target_house) or {}).get("playstyle_id") == "gimmick"
+            # Meme playstyle: synthesize single-unit mix ONLY if LLM hasn't already chosen a unit_mix.
+            if not strategy.get("unit_mix") and (
+                "mono_unit_spam" in (strategy.get("tricks") or [])
+                or (cnc_personas.card(target_house) or {}).get("playstyle_id") == "gimmick"
             ):
                 cands = [b for b in buildable if b["category"] in ("Infantry", "Vehicle")
                          and b["type_id"] not in HARVESTERS and "ENG" not in b["type_id"].upper()]
@@ -421,12 +526,10 @@ class TacticalExecutor:
                 }
             )
         else:
-            # 6. Auto Recon / Fog-of-War Scouting
-            if strategy.get("auto_scout", True) and now - self.last_scout_time >= 5.0:
+            # 6. Auto Recon / Fog-of-War Scouting (faster 3.0s cadence)
+            if strategy.get("auto_scout", True) and now - self.last_scout_time >= 3.0:
                 idle_scouts = [
-                    u
-                    for u in (scouts or active_combat)
-                    if u.get("mission") in ("Guard", "AreaGuard", "Sleep", "None", "MissionId(0)", "MissionId(5)", "MissionId(11)")
+                    u for u in (scouts or active_combat) if u.get("mission") in IDLE_MISSIONS
                 ]
                 if idle_scouts:
                     preferred_sectors = strategy.get("scout_sectors") or []
@@ -455,7 +558,7 @@ class TacticalExecutor:
                             }
                         )
 
-            # 7. Offensive Wave / Harass / All-In according to LLM Stance
+            # 7. Offensive Wave / Harass / All-In according to LLM Stance (snappier 2.5s cadence)
             stance = strategy.get("stance", "boom")
             threshold = int(strategy.get("attack_threshold") or 6)
             if stance == "all_in":
@@ -466,7 +569,7 @@ class TacticalExecutor:
             if (
                 stance in ("attack", "harass", "all_in")
                 and len(active_combat) >= threshold
-                and now - self.last_attack_time >= 4.0
+                and now - self.last_attack_time >= 2.5
             ):
                 target_cell = strategy.get("attack_cell")
                 if not target_cell and strategy.get("attack_sector"):
@@ -475,7 +578,6 @@ class TacticalExecutor:
                             target_cell = s["center"]
                             break
                 if not target_cell and visible_enemies:
-                    # Prefer enemy harvesters in harass mode, else nearest visible enemy
                     if stance == "harass":
                         harv_enemies = [
                             e for e in visible_enemies if e["type_id"] in HARVESTERS
@@ -486,7 +588,6 @@ class TacticalExecutor:
                     chosen = min(pool, key=lambda e: dist2(e["cell"], base_center))
                     target_cell = chosen["cell"]
                 if not target_cell and sectors:
-                    # Probe farthest unexplored sector
                     unexp = [s for s in sectors if s["explored_pct"] < 60]
                     if unexp:
                         chosen_s = max(unexp, key=lambda s: dist2(s["center"], base_center))
@@ -494,7 +595,6 @@ class TacticalExecutor:
 
                 if target_cell:
                     self.last_attack_time = now
-                    # Keep 1 scout back if we have plenty
                     attackers = [u["id"] for u in active_combat]
                     actions.append(
                         {
@@ -503,24 +603,70 @@ class TacticalExecutor:
                             "cell": target_cell,
                         }
                     )
+            elif (
+                stance != "defend"
+                and active_combat
+                and now - self.last_skirmish_time >= 3.5
+            ):
+                # Proactive skirmish: don't let idle combat units stand frozen while building up!
+                idle_combat = [u for u in active_combat if u.get("mission") in IDLE_MISSIONS]
+                if idle_combat and visible_enemies:
+                    self.last_skirmish_time = now
+                    nearest_e = min(visible_enemies, key=lambda e: dist2(e["cell"], base_center))
+                    actions.append(
+                        {
+                            "type": "attack_move",
+                            "unit_ids": [u["id"] for u in idle_combat[:3]],
+                            "cell": nearest_e["cell"],
+                        }
+                    )
 
-        # 8. Superweapons
+        # 8. Superweapons (throttled 5s per SW + proper self/defensive vs offensive targeting!)
         for sw in superweapons:
-            if sw.get("ready"):
-                sw_cell = strategy.get("superweapon_cell")
+            if not sw.get("ready"):
+                continue
+            sw_id = sw["type_id"]
+            if now - self.last_sw_fire.get(sw_id, 0.0) < 5.0:
+                continue
+            sw_cell = strategy.get("superweapon_cell")
+            if sw_id in DEFENSIVE_BASE_SW:
+                # ForceShield: ONLY cast on own base when enemies are actually attacking it!
+                if base_threats:
+                    sw_cell = base_center
+                else:
+                    continue
+            elif sw_id in SELF_ARMY_SW:
+                # IronCurtain: ONLY cast on own combat cluster when fighting enemies!
+                if len(active_combat) >= 3 and visible_enemies:
+                    sw_cell = active_combat[0]["cell"]
+                else:
+                    continue
+            elif sw_id in SELF_DROP_SW:
+                # UnitDelivery / ParaDrop: reinforce near own base (or LLM-specified cell)
+                sw_cell = sw_cell or base_center
+            elif sw_id in RECON_SW:
+                # Recon: reveal unexplored sector if no enemy buildings visible
+                if not sw_cell:
+                    unexp = [s for s in sectors if s["explored_pct"] < 40]
+                    if unexp:
+                        sw_cell = max(unexp, key=lambda s: dist2(s["center"], base_center))["center"]
+                    elif visible_enemies:
+                        sw_cell = visible_enemies[0]["cell"]
+            else:
+                # Offensive superweapons (Nuke, Lightning Storm, Psychic Dominator, Genetic Mutator, Grad Barrage)
                 if not sw_cell and visible_enemies:
-                    # Pick visible enemy building or densest cluster
                     e_bldgs = [e for e in visible_enemies if e["category"] == "building"]
                     target_e = e_bldgs[0] if e_bldgs else visible_enemies[0]
                     sw_cell = target_e["cell"]
-                if sw_cell:
-                    actions.append(
-                        {
-                            "type": "fire_superweapon",
-                            "type_id": sw["type_id"],
-                            "cell": sw_cell,
-                        }
-                    )
+            if sw_cell:
+                self.last_sw_fire[sw_id] = now
+                actions.append(
+                    {
+                        "type": "fire_superweapon",
+                        "type_id": sw_id,
+                        "cell": sw_cell,
+                    }
+                )
 
         # 9. Human-like layer: battle events, persona chatter, tricks (骚操作)
         try:
@@ -572,7 +718,7 @@ class TacticalExecutor:
 def main():
     parser = argparse.ArgumentParser(description="CNC_V2.5 Real-Time Tactical Executor")
     parser.add_argument("--house", default="auto", help="Computer house name (default: auto)")
-    parser.add_argument("--interval", type=float, default=0.4, help="Loop interval seconds")
+    parser.add_argument("--interval", type=float, default=0.25, help="Loop interval seconds")
     parser.add_argument("--once", action="store_true", help="Run a single tactical cycle and exit")
     args = parser.parse_args()
 

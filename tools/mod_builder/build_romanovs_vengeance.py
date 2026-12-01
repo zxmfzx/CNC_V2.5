@@ -418,6 +418,26 @@ AIRandomSelectionWeight=1
 +=RV_SpiderWH
 
 ; ============================================================================
+; Prevent ParentCountry= sub-factions from leaking cross-faction Engineers/Dogs
+; (Vanilla Owner= checks ParentCountry, whereas ForbiddenHouses= checks actual country)
+; ============================================================================
+
+[ENGINEER]
+ForbiddenHouses=Russians,Confederation,Africans,Arabs,YuriCountry,VietnamCountry,PsiNepalCountry,PsiSouthCountry,PsiTransCountry,PsiMoonCountry
+
+[ADOG]
+ForbiddenHouses=Russians,Confederation,Africans,Arabs,YuriCountry,VietnamCountry,PsiNepalCountry,PsiSouthCountry,PsiTransCountry,PsiMoonCountry
+
+[SENGINEER]
+ForbiddenHouses=British,French,Germans,Americans,Alliance,YuriCountry,PsiNepalCountry,PsiSouthCountry,PsiTransCountry,PsiMoonCountry
+
+[DOG]
+ForbiddenHouses=British,French,Germans,Americans,Alliance,YuriCountry,PsiNepalCountry,PsiSouthCountry,PsiTransCountry,PsiMoonCountry
+
+[YENGINEER]
+ForbiddenHouses=British,French,Germans,Americans,Alliance,Russians,Confederation,Africans,Arabs,VietnamCountry
+
+; ============================================================================
 ; RV Sub-Faction Exclusive Buildings & Units
 ; ============================================================================
 

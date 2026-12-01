@@ -53,6 +53,8 @@ class HumanlikeLayer:
         self.steal_plan: dict[int, dict[str, Any]] = {}
         self.peak_buildings = 0
         self.mood_reported = ""
+        self.used_lines: set[str] = set()
+        self.prev_oil_ids: set[int] = set()
 
     # ------------------------------------------------------------------ chat
     def _say(self, event: str, now: float, strategy: dict[str, Any], force: bool = False,
@@ -63,11 +65,12 @@ class HumanlikeLayer:
             return
         if not force and now - self.last_chat < card["chat_cooldown_s"]:
             return
-        if not force and self.rng.random() > card["chat_rate"] * 0.65:
+        if not force and self.rng.random() > card["chat_rate"] * 0.45:
             return
-        line = cnc_personas.pick_line(card["persona_id"], event, self.rng)
+        line = cnc_personas.pick_line(card["persona_id"], event, self.rng, exclude=self.used_lines)
         if not line:
             return
+        self.used_lines.add(line)
         self.last_chat = now
         send_chat(line[: card["max_chars"]], self.house, scope=scope, persona=card["persona"])
 
@@ -101,6 +104,11 @@ class HumanlikeLayer:
         if not self.started and blds:
             self.started = True
             self._say("start", now, strategy, force=True)
+
+        oil_ids = {i for i, b in blds.items() if b["type_id"] in ("CAOILD", "CAAIRP", "CAHOSP", "CAMACH")}
+        if oil_ids - self.prev_oil_ids and self.started:
+            self._say("oil_captured", now, strategy)
+        self.prev_oil_ids = oil_ids
 
         lost_b = [b for i, b in self.prev_buildings.items() if i not in blds]
         if lost_b:
