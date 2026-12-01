@@ -29,13 +29,18 @@ from cnc_client import (
     RUNTIME_DIR,
     executor_status_path,
     format_battlefield_brief,
+    get_chat,
     get_state,
     get_status,
     load_strategy,
+    read_events,
     save_strategy,
     send_actions,
+    send_chat,
+    strategy_path,
     takeover,
 )
+import cnc_personas
 
 
 def _pid_file(house: str) -> Path:
@@ -94,33 +99,101 @@ def _cmd_order(args):
     print(json.dumps(resp, ensure_ascii=False, indent=2))
 
 
+def _start_executor(house: str, interval: float) -> int:
+    script = AI_DIR / "cnc_tactical_executor.py"
+    creationflags = 0
+    if os.name == "nt":
+        creationflags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+    proc = subprocess.Popen(
+        [sys.executable, str(script), "--house", house, "--interval", str(interval)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=creationflags,
+        cwd=str(AI_DIR),
+    )
+    _pid_file(house).write_text(str(proc.pid), encoding="utf-8")
+    return proc.pid
+
+
+def _stop_executor(house: str) -> int | None:
+    pid_path = _pid_file(house)
+    if not pid_path.exists():
+        return None
+    pid = int(pid_path.read_text(encoding="utf-8").strip())
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except Exception:
+        pass
+    pid_path.unlink(missing_ok=True)
+    return pid
+
+
 def _cmd_executor(args):
     house = args.house or "auto"
-    pid_path = _pid_file(house)
     if args.action == "start":
-        script = AI_DIR / "cnc_tactical_executor.py"
-        creationflags = 0
-        if os.name == "nt":
-            creationflags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-        proc = subprocess.Popen(
-            [sys.executable, str(script), "--house", house, "--interval", str(args.interval)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=creationflags,
-        )
-        pid_path.write_text(str(proc.pid), encoding="utf-8")
-        print(json.dumps({"ok": True, "action": "started", "house": house, "pid": proc.pid}))
+        pid = _start_executor(house, args.interval)
+        print(json.dumps({"ok": True, "action": "started", "house": house, "pid": pid}))
     elif args.action == "stop":
-        if not pid_path.exists():
-            print(json.dumps({"ok": True, "action": "not_running", "house": house}))
-            return
-        pid = int(pid_path.read_text(encoding="utf-8").strip())
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except Exception:
-            pass
-        pid_path.unlink(missing_ok=True)
-        print(json.dumps({"ok": True, "action": "stopped", "house": house, "pid": pid}))
+        pid = _stop_executor(house)
+        print(json.dumps({"ok": True, "action": "stopped" if pid else "not_running", "house": house, "pid": pid}))
+
+
+def _cmd_party(args):
+    """Detect every LLM AI seat, draw unique persona+playstyle cards, start one executor each."""
+    st = get_status()
+    if not st.get("ok") or not st.get("in_match"):
+        print(json.dumps({"ok": False, "error": st.get("error", "not in a match")}, ensure_ascii=False))
+        sys.exit(1)
+    houses = list(st.get("llm_houses") or [])
+    if args.action == "stop":
+        stopped = {h: _stop_executor(h) for h in houses}
+        print(json.dumps({"ok": True, "stopped": stopped}, ensure_ascii=False, indent=2))
+        return
+    if not houses:
+        print(json.dumps({"ok": False, "error": "no LLM AI seat in this match (pick 'AI 大模型' in the room)"},
+                         ensure_ascii=False))
+        sys.exit(1)
+    match_key = f"{st.get('map_size')}|{'/'.join(h['name'] + ':' + h['country'] for h in st.get('houses', []))}"
+    data = cnc_personas.assign_party(houses, match_key, seed=args.seed, reroll=args.reroll)
+    cards = []
+    for house in houses:
+        c = cnc_personas.card(house)
+        if args.action == "start":
+            if not strategy_path(house).exists() or args.reroll:
+                save_strategy(house, dict(c["strategy_preset"]))
+            _stop_executor(house)
+            c["executor_pid"] = _start_executor(house, args.interval)
+        cards.append({k: c[k] for k in ("house", "persona", "voice", "playstyle", "playstyle_summary",
+                                         "tricks", "chat_cooldown_s", "max_chars")}
+                     | ({"executor_pid": c["executor_pid"]} if "executor_pid" in c else {}))
+    print(json.dumps({"ok": True, "match_key": data["match_key"], "agents_needed": len(houses), "cards": cards},
+                     ensure_ascii=False, indent=2))
+
+
+def _cmd_card(args):
+    house = args.house or ((get_status().get("llm_houses") or [None])[0])
+    c = cnc_personas.card(house) if house else None
+    print(json.dumps(c or {"ok": False, "error": "no card; run `party start` first"}, ensure_ascii=False, indent=2))
+
+
+def _cmd_chat(args):
+    if args.action == "read":
+        print(json.dumps(get_chat(args.house, args.since), ensure_ascii=False, indent=2))
+    else:
+        if not args.text:
+            print(json.dumps({"ok": False, "error": "--text required"}))
+            sys.exit(1)
+        house = args.house or ((get_status().get("llm_houses") or [None])[0])
+        c = cnc_personas.card(house) if house else None
+        persona = c["persona"] if c else None
+        text = args.text[: (c["max_chars"] if c else 40)]
+        print(json.dumps(send_chat(text, house, scope=args.scope, persona=persona), ensure_ascii=False, indent=2))
+
+
+def _cmd_events(args):
+    house = args.house or ((get_status().get("llm_houses") or [None])[0])
+    print(json.dumps({"house": house, "events": read_events(house, args.since)[-args.limit:]},
+                     ensure_ascii=False, indent=2))
 
 
 def main():
@@ -157,6 +230,31 @@ def main():
     p_ex.add_argument("--house", default="auto")
     p_ex.add_argument("--interval", type=float, default=0.4)
     p_ex.set_defaults(func=_cmd_executor)
+
+    p_pa = sub.add_parser("party", help="Auto-detect all LLM AI seats, draw persona cards, start/stop executors")
+    p_pa.add_argument("action", choices=["start", "cards", "stop"])
+    p_pa.add_argument("--seed", type=int, default=None)
+    p_pa.add_argument("--reroll", action="store_true", help="Redraw cards for this match")
+    p_pa.add_argument("--interval", type=float, default=0.4)
+    p_pa.set_defaults(func=_cmd_party)
+
+    p_ca = sub.add_parser("card", help="Show this house's persona + playstyle card (how to role-play it)")
+    p_ca.add_argument("--house", default=None)
+    p_ca.set_defaults(func=_cmd_card)
+
+    p_ch = sub.add_parser("chat", help="Read visible chat or send an in-character chat line")
+    p_ch.add_argument("action", choices=["read", "send"])
+    p_ch.add_argument("--house", default=None)
+    p_ch.add_argument("--since", type=int, default=0)
+    p_ch.add_argument("--text", default=None)
+    p_ch.add_argument("--scope", choices=["all", "allies"], default="all")
+    p_ch.set_defaults(func=_cmd_chat)
+
+    p_ev = sub.add_parser("events", help="Battle events detected by the executor (for in-character reactions)")
+    p_ev.add_argument("--house", default=None)
+    p_ev.add_argument("--since", type=int, default=0)
+    p_ev.add_argument("--limit", type=int, default=20)
+    p_ev.set_defaults(func=_cmd_events)
 
     args = parser.parse_args()
     args.func(args)

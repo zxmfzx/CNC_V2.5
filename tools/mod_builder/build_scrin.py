@@ -117,6 +117,7 @@ def build() -> None:
         ("scshark", "shark.shp", None),
         ("scfloat", "float.shp", None),
         ("sccol", "colossi.shp", None),
+        ("sceng", "mastermind.shp", None),
     ]
     for stem, src_name, frames in unit_slices:
         src = sp.get(src_name)
@@ -160,10 +161,10 @@ def build() -> None:
         ("scbugi.pcx", "bugicon.shp", "SWARM"),
         ("sclegioi.pcx", "scrlegio.shp", "LEGION"),
         ("scsharki.pcx", "sharkicon.shp", "RIPPER"),
-        ("scfloati.pcx", "floatericon.shp", "FLOATER"),
+        ("scfloati.pcx", "scrfloater.shp", "FLOATER"),
         ("sccoli.pcx", "colossiicon.shp", "COLOSSUS"),
-        ("scengi.pcx", "shapeshiftericon.shp", "ASSIMILTR"),
-        ("scsdrpi.pcx", None, "WARP SWARM"),
+        ("scengi.pcx", "mastermindicon.shp", "ASSIMILTR"),
+        ("scsdrpi.pcx", "bugicon.shp", "WARP SWARM"),
         ("scsrfri.pcx", "scrsw1icon.shp", "ION STORM"),
     ]
     for pcx_name, src_key, label in cameo_specs:
@@ -416,8 +417,8 @@ BuildCat=Combat
 Prerequisite=SC_RAX,SC_YARD
 Owner=ScrinCountry
 TechLevel=2
-Cost=700
-Strength=550
+Cost=750
+Strength=420
 Power=-25
 Powered=no
 Turret=no
@@ -434,8 +435,8 @@ BuildCat=Combat
 Prerequisite=SC_RADR,SC_YARD
 Owner=ScrinCountry
 TechLevel=4
-Cost=950
-Strength=650
+Cost=1000
+Strength=500
 Power=-40
 Powered=yes
 Turret=no
@@ -453,9 +454,9 @@ BuildCat=Combat
 Prerequisite=SC_TECH,SC_YARD
 Owner=ScrinCountry
 TechLevel=8
-Cost=1600
-Strength=950
-Power=-80
+Cost=1750
+Strength=650
+Power=-100
 Powered=yes
 Turret=no
 Primary=SC_StormBolt
@@ -488,9 +489,9 @@ Image=SCBUG
 Prerequisite=SC_RAX
 Owner=ScrinCountry
 TechLevel=1
-Cost=180
-Strength=130
-Speed=6
+Cost=200
+Strength=110
+Speed=5
 TiberiumProof=yes
 TiberiumHeal=yes
 Primary=SC_AcidSpit
@@ -504,8 +505,8 @@ Image=SCLEGIO
 Prerequisite=SC_RAX
 Owner=ScrinCountry
 TechLevel=2
-Cost=320
-Strength=165
+Cost=350
+Strength=135
 Speed=5
 TiberiumProof=yes
 TiberiumHeal=yes
@@ -520,9 +521,9 @@ Image=SCSHARK
 Prerequisite=SC_RAX,SC_RADR
 Owner=ScrinCountry
 TechLevel=4
-Cost=480
-Strength=290
-Speed=6
+Cost=550
+Strength=240
+Speed=5
 TiberiumProof=yes
 TiberiumHeal=yes
 Primary=SC_AcidSpitE
@@ -535,9 +536,9 @@ Image=SCFLOAT
 Prerequisite=SC_RAX,SC_RADR
 Owner=ScrinCountry
 TechLevel=5
-Cost=550
-Strength=180
-Speed=7
+Cost=650
+Strength=135
+Speed=6
 TiberiumProof=yes
 TiberiumHeal=yes
 Primary=SC_IonPulse
@@ -550,8 +551,8 @@ Image=SCCOL
 Prerequisite=SC_RAX,SC_TECH
 Owner=ScrinCountry
 TechLevel=8
-Cost=1200
-Strength=520
+Cost=1350
+Strength=360
 Speed=4
 TiberiumProof=yes
 TiberiumHeal=yes
@@ -561,7 +562,7 @@ ThreatPosed=45
 [SC_ENG]:[YENGINEER]
 UIName=Name:SC_ENG
 Name=Scrin Assimilator
-Image=ENGINEER
+Image=SCENG
 Prerequisite=SC_RAX
 Owner=ScrinCountry
 TechLevel=2
@@ -602,9 +603,9 @@ Image=SCMBT
 Prerequisite=SC_WEAP
 Owner=ScrinCountry
 TechLevel=2
-Cost=800
-Strength=380
-Speed=7
+Cost=850
+Strength=330
+Speed=6
 Turret=no
 TiberiumProof=yes
 Primary=SC_PlasmaBeam
@@ -618,9 +619,9 @@ Image=SCSCORP
 Prerequisite=SC_WEAP,SC_RADR
 Owner=ScrinCountry
 TechLevel=5
-Cost=1050
-Strength=480
-Speed=6
+Cost=1200
+Strength=410
+Speed=5
 Turret=no
 TiberiumProof=yes
 Primary=SC_HeavyPlasma
@@ -634,9 +635,9 @@ Image=SCGLID2
 Prerequisite=SC_WEAP
 Owner=ScrinCountry
 TechLevel=3
-Cost=650
-Strength=280
-Speed=9
+Cost=750
+Strength=210
+Speed=8
 Passengers=0
 PipScale=none
 Category=AFV
@@ -657,8 +658,8 @@ Prerequisite=SC_WEAP,SC_RADR
 Owner=ScrinCountry
 RequiredHouses=ScrinCountry
 TechLevel=5
-Cost=850
-Strength=220
+Cost=1000
+Strength=175
 Speed=7
 TiberiumProof=yes
 
@@ -677,9 +678,9 @@ Dock=SC_AIR
 Ammo=4
 PreventAttackMove=no
 TechLevel=5
-Cost=1100
-Strength=240
-Speed=15
+Cost=1200
+Strength=180
+Speed=14
 Primary=SC_PlasmaBeam
 ElitePrimary=SC_PlasmaBeamE
 ThreatPosed=30
@@ -691,9 +692,9 @@ Image=SCDEVR
 Prerequisite=SC_WEAP,SC_AIR,SC_TECH
 Owner=ScrinCountry
 TechLevel=7
-Cost=1650
-Strength=620
-Speed=8
+Cost=1800
+Strength=480
+Speed=7
 Turret=no
 TurretSpins=no
 Primary=SC_HeavyPlasma
@@ -709,9 +710,10 @@ Image=SCDEST
 Prerequisite=SC_WEAP,SC_AIR,SC_TECH
 Owner=ScrinCountry
 TechLevel=8
-Cost=1900
-Strength=850
-Speed=7
+Cost=2200
+Strength=620
+Armor=heavy
+Speed=6
 Turret=no
 TurretSpins=no
 Primary=SC_StormBolt
@@ -727,9 +729,10 @@ Image=SCCARR
 Prerequisite=SC_WEAP,SC_AIR,SC_TECH
 Owner=ScrinCountry
 TechLevel=9
-Cost=2400
-Strength=1100
-Speed=6
+Cost=2700
+Strength=800
+Armor=heavy
+Speed=5
 Turret=no
 TurretSpins=no
 Primary=SC_StormBolt
@@ -745,10 +748,10 @@ Image=SCBSHP
 Prerequisite=SC_WEAP,SC_AIR,SC_TECH
 Owner=ScrinCountry
 TechLevel=10
-Cost=3200
-Strength=1800
-Speed=4
-BuildLimit=2
+Cost=3800
+Strength=1350
+Speed=3
+BuildLimit=1
 Primary=SC_MothershipBeam
 ElitePrimary=SC_MothershipBeam
 ThreatPosed=80
@@ -763,8 +766,8 @@ Name=Scrin Warp Swarm Drop
 Type=UnitDelivery
 Action=Custom
 IsPowered=no
-RechargeTime=4
-Deliver.Types=SC_LEGIO,SC_LEGIO,SC_BUG,SC_BUG,SC_MBT
+RechargeTime=6
+Deliver.Types=SC_LEGIO,SC_BUG,SC_BUG,SC_MBT
 SW.Deferment=20
 Deliver.Owner=invoker
 SidebarPCX=scsdrpi.pcx
@@ -776,9 +779,9 @@ Name=Scrin Ion Rift Strike
 Type=GenericWarhead
 Action=Custom
 IsPowered=no
-RechargeTime=4
+RechargeTime=7
 SW.Warhead=SC_IonWH
-SW.Damage=420
+SW.Damage=280
 SW.Animation=TWLT070
 SidebarPCX=scsrfri.pcx
 SW.AITargeting=Offensive
@@ -788,23 +791,23 @@ SW.AITargeting=Offensive
 ; ========================
 
 [SC_AcidSpit]
-Damage=28
-ROF=35
-Range=5
+Damage=20
+ROF=40
+Range=4.5
 Projectile=InvisibleLow
 Speed=100
 Warhead=SC_AcidWH
 Report=DesolatorAttack
 
 [SC_AcidSpitE]:[SC_AcidSpit]
-Damage=42
-ROF=28
-Range=6
+Damage=30
+ROF=32
+Range=5
 
 [SC_PlasmaRifle]
-Damage=36
-ROF=40
-Range=6
+Damage=25
+ROF=45
+Range=5
 Projectile=InvisibleLow
 Speed=100
 Warhead=SC_PlasmaWH
@@ -815,14 +818,14 @@ LaserOuterColor=110,40,220
 LaserDuration=10
 
 [SC_PlasmaRifleE]:[SC_PlasmaRifle]
-Damage=50
-ROF=32
-Range=7
+Damage=36
+ROF=36
+Range=5.5
 
 [SC_PlasmaBeam]
-Damage=65
-ROF=45
-Range=6.5
+Damage=50
+ROF=55
+Range=5.5
 Projectile=InvisibleLow
 Speed=100
 Warhead=SC_PlasmaWH
@@ -833,14 +836,14 @@ LaserOuterColor=90,40,240
 LaserDuration=14
 
 [SC_PlasmaBeamE]:[SC_PlasmaBeam]
-Damage=90
-ROF=36
-Range=7.5
+Damage=70
+ROF=45
+Range=6.25
 
 [SC_HeavyPlasma]
-Damage=130
-ROF=60
-Range=7.5
+Damage=90
+ROF=70
+Range=6.25
 Projectile=InvisibleLow
 Speed=100
 Warhead=SC_PlasmaWH
@@ -851,14 +854,14 @@ LaserOuterColor=130,30,255
 LaserDuration=18
 
 [SC_HeavyPlasmaE]:[SC_HeavyPlasma]
-Damage=175
-ROF=50
-Range=8.5
+Damage=120
+ROF=58
+Range=7
 
 [SC_IonPulse]
-Damage=45
-ROF=32
-Range=7
+Damage=24
+ROF=45
+Range=6
 Projectile=AAHeatSeeker2
 Speed=55
 Warhead=SC_IonWH
@@ -866,9 +869,9 @@ Report=SentryGunAttack
 Burst=2
 
 [SC_StormBolt]
-Damage=160
-ROF=65
-Range=8.5
+Damage=110
+ROF=75
+Range=7
 Projectile=InvisibleLow
 Speed=100
 Warhead=SC_IonWH
@@ -876,9 +879,9 @@ Report=TeslaCoilAttack
 IsElectricBolt=true
 
 [SC_MothershipBeam]
-Damage=260
-ROF=80
-Range=9
+Damage=175
+ROF=95
+Range=7.5
 Projectile=InvisibleLow
 Speed=100
 Warhead=SC_IonWH
@@ -889,20 +892,20 @@ LaserOuterColor=150,60,255
 LaserDuration=25
 
 [SC_PlasmaWH]
-CellSpread=0.8
+CellSpread=0.4
 PercentAtMax=0.5
 Wall=yes
 Wood=yes
-Verses=80%,75%,70%,100%,100%,95%,90%,80%,65%,100%,100%
+Verses=65%,60%,55%,90%,90%,85%,80%,70%,55%,100%,100%
 InfDeath=4
 AnimList=XGRYSML1
 
 [SC_IonWH]
-CellSpread=2.2
+CellSpread=1.0
 PercentAtMax=0.5
 Wall=yes
 Wood=yes
-Verses=100%,95%,90%,95%,100%,95%,90%,80%,65%,100%,100%
+Verses=75%,70%,65%,85%,90%,85%,80%,70%,55%,100%,100%
 InfDeath=5
 AnimList=TWLT070,XGRYMED1
 
@@ -1143,6 +1146,45 @@ Crawl=153,16,16
 Prone=145,1,1
 FireProne=281,18,18
 
+[SCFloatSequence]
+Ready=0,1,1
+Guard=0,1,1
+Prone=0,1,1
+Walk=8,6,6
+Crawl=8,6,6
+Idle1=56,19,0,E
+Idle2=73,33,0,W
+FireUp=109,9,9
+FireProne=109,9,9
+Die1=180,11,0
+Die2=180,11,0
+
+[SCColSequence]
+Ready=0,1,1
+Guard=0,1,1
+Prone=0,1,1
+Walk=8,8,8
+Crawl=8,8,8
+Idle1=136,44,0,E
+Idle2=180,27,0,W
+FireUp=72,8,8
+FireProne=72,8,8
+Die1=209,9,0
+Die2=218,6,0
+
+[SCEngSequence]
+Ready=0,1,1
+Guard=0,1,1
+Prone=0,1,1
+Walk=8,20,20
+Crawl=8,20,20
+Idle1=256,20,0,E
+Idle2=276,21,0,W
+FireUp=168,11,11
+FireProne=168,11,11
+Die1=312,15,0
+Die2=312,15,0
+
 [SCBUG]:[INIT]
 Image=SCBUG
 Palette=scrin
@@ -1164,14 +1206,20 @@ CameoPCX=scsharki.pcx
 [SCFLOAT]:[ROCK]
 Image=SCFLOAT
 Palette=scrin
-Sequence=SCBugSequence
+Sequence=SCFloatSequence
 CameoPCX=scfloati.pcx
 
 [SCCOL]:[BRUTE]
 Image=SCCOL
 Palette=scrin
-Sequence=SCBugSequence
+Sequence=SCColSequence
 CameoPCX=sccoli.pcx
+
+[SCENG]:[YENGINEER]
+Image=SCENG
+Palette=scrin
+Sequence=SCEngSequence
+CameoPCX=scengi.pcx
 
 ; --- Scrin 32-facing SHP Vehicles & Aircraft ---
 [SCDRACH]

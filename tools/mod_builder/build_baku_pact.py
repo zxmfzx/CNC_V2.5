@@ -100,23 +100,14 @@ def build() -> None:
     make_cameo_pcx_from_image(None, OUT_DIR / "bpflagi.pcx", "BAKU", accent, target_size=(45, 21))
 
     cameo_specs = [
-        ("bpcnsti.pcx", None, "CONYARD"),
-        ("bppowri.pcx", None, "POWER"),
-        ("bprefni.pcx", None, "REFINERY"),
         ("bpbarri.pcx", "bbaricon.shp", "BARRACKS"),
-        ("bpweapi.pcx", None, "FACTORY"),
         ("bpairfi.pcx", "bairicon.png", "AIRFIELD"),
         ("bpsopsi.pcx", "sopsicon.png", "SPEC OPS"),
         ("bpacdmi.pcx", "acdmicon.shp", "ACADEMY"),
-        ("bpdocki.pcx", None, "NAVAL"),
-        ("bpmorti.pcx", None, "MORTAR"),
-        ("bppropi.pcx", None, "PROPAGND"),
-        ("bpmcvi.pcx", None, "BAKU MCV"),
-        ("bpharvi.pcx", None, "MINER"),
+        ("bpmorti.pcx", "mtrpicon.shp", "MORTAR"),
         ("bprctti.pcx", "rctticon.png", "ROCKET"),
         ("bpmedii.pcx", "mediicon.shp", "MEDIC"),
         ("bpmechi.pcx", "mechicon.shp", "MECHANIC"),
-        ("bpmengi.pcx", None, "ENGINEER"),
         ("bpmtrpi.pcx", "mtrpicon.shp", "MORTAR"),
         ("bpamobi.pcx", "amobicon.png", "MILITIA"),
         ("bpvlkvi.pcx", "vlkvicon.shp", "VOLKOV"),
@@ -125,9 +116,8 @@ def build() -> None:
         ("bpsmrji.pcx", "smrjicon.shp", "JAMMER"),
         ("bpgradi.pcx", "gradicon.shp", "GRAD MLRS"),
         ("bpqyzli.pcx", "hytkicon.png", "QYZYL"),
-        ("bphydfi.pcx", None, "HYDROFOIL"),
-        ("bpsdropi.pcx", None, "ARMOR DRP"),
-        ("bpsbarri.pcx", None, "GRAD STRK"),
+        ("bpsdropi.pcx", "hytkicon.png", "ARMOR DRP"),
+        ("bpsbarri.pcx", "gradicon.shp", "GRAD STRK"),
     ]
     for pcx_name, src_key, label in cameo_specs:
         dst = OUT_DIR / pcx_name
@@ -374,8 +364,8 @@ BuildCat=Combat
 Prerequisite=BP_BARR,BP_CNST
 Owner=BakuCountry
 TechLevel=3
-Cost=750
-Strength=550
+Cost=900
+Strength=450
 Power=-25
 Powered=no
 Turret=no
@@ -393,9 +383,9 @@ BuildCat=Combat
 Prerequisite=BP_AIRF,BP_CNST
 Owner=BakuCountry
 TechLevel=4
-Cost=900
-Strength=650
-Power=-35
+Cost=1000
+Strength=500
+Power=-40
 AIBasePlanningSide=-1
 
 ; ========================
@@ -409,8 +399,8 @@ Image=RCTT
 Prerequisite=BP_BARR
 Owner=BakuCountry
 TechLevel=1
-Cost=250
-Strength=140
+Cost=350
+Strength=125
 Primary=BP_RocketLauncher
 ElitePrimary=BP_RocketLauncherE
 ThreatPosed=15
@@ -423,7 +413,7 @@ Prerequisite=BP_BARR
 Owner=BakuCountry
 TechLevel=2
 Cost=250
-Strength=130
+Strength=125
 Primary=BP_HealGun
 Sight=6
 ThreatPosed=5
@@ -436,7 +426,7 @@ Prerequisite=BP_BARR,BP_WEAP
 Owner=BakuCountry
 TechLevel=4
 Cost=500
-Strength=150
+Strength=140
 Engineer=no
 Primary=BP_RepairWrench
 ThreatPosed=5
@@ -458,8 +448,8 @@ Image=MTRP
 Prerequisite=BP_BARR,BP_AIRF
 Owner=BakuCountry
 TechLevel=4
-Cost=400
-Strength=150
+Cost=500
+Strength=125
 Primary=BP_InfMortar
 ElitePrimary=BP_InfMortarE
 Secondary=none
@@ -475,7 +465,7 @@ Owner=BakuCountry
 TechLevel=1
 Cost=120
 Strength=115
-Speed=5
+Speed=4
 Primary=M60
 ThreatPosed=10
 
@@ -486,8 +476,8 @@ Image=VLKV
 Prerequisite=BP_BARR,BP_ACDM
 Owner=BakuCountry
 TechLevel=8
-Cost=1600
-Strength=350
+Cost=1750
+Strength=260
 Speed=5
 BuildLimit=1
 Primary=BP_VolkovCannon
@@ -503,8 +493,8 @@ Image=CHIT
 Prerequisite=BP_BARR,BP_SOPS
 Owner=BakuCountry
 TechLevel=5
-Cost=800
-Strength=300
+Cost=650
+Strength=200
 Speed=9
 BuildLimit=1
 ThreatPosed=30
@@ -539,8 +529,8 @@ Image=SEND
 Prerequisite=BP_WEAP
 Owner=BakuCountry
 TechLevel=2
-Cost=600
-Strength=300
+Cost=650
+Strength=220
 Speed=8
 Passengers=4
 Turret=no
@@ -557,8 +547,8 @@ Image=SMRJ
 Prerequisite=BP_WEAP,BP_AIRF
 Owner=BakuCountry
 TechLevel=5
-Cost=900
-Strength=320
+Cost=950
+Strength=250
 Speed=7
 Passengers=0
 PipScale=none
@@ -579,8 +569,8 @@ Image=GRAD
 Prerequisite=BP_WEAP,BP_AIRF
 Owner=BakuCountry
 TechLevel=6
-Cost=1100
-Strength=320
+Cost=1350
+Strength=220
 Armor=light
 Crusher=no
 Speed=5
@@ -596,8 +586,8 @@ Image=QYZYL
 Prerequisite=BP_WEAP,BP_ACDM
 Owner=BakuCountry
 TechLevel=7
-Cost=1450
-Strength=680
+Cost=1650
+Strength=580
 Speed=5
 Turret=no
 Primary=BP_QyzylCannon
@@ -611,8 +601,8 @@ Image=HYDF
 Prerequisite=BP_DOCK
 Owner=BakuCountry
 TechLevel=4
-Cost=850
-Strength=420
+Cost=950
+Strength=320
 Speed=8
 Turret=no
 Primary=BP_FlakBurst
@@ -628,8 +618,8 @@ Name=Baku Armored Reinforcement
 Type=UnitDelivery
 Action=Custom
 IsPowered=no
-RechargeTime=4
-Deliver.Types=BP_QYZL,BP_GRAD,BP_RCTT,BP_RCTT
+RechargeTime=6
+Deliver.Types=BP_SEND,BP_RCTT,BP_RCTT,BP_AMOB
 SW.Deferment=20
 Deliver.Owner=invoker
 SidebarPCX=bpsdropi.pcx
@@ -641,9 +631,9 @@ Name=Grad Artillery Strike
 Type=GenericWarhead
 Action=Custom
 IsPowered=no
-RechargeTime=3
+RechargeTime=6
 SW.Warhead=BP_GradWH
-SW.Damage=320
+SW.Damage=240
 SW.Animation=TWLT070
 SidebarPCX=bpsbarri.pcx
 SW.AITargeting=Offensive
@@ -653,9 +643,9 @@ SW.AITargeting=Offensive
 ; ========================
 
 [BP_RocketLauncher]
-Damage=35
-ROF=55
-Range=6
+Damage=22
+ROF=60
+Range=5.5
 Projectile=AAHeatSeeker2
 Speed=45
 Warhead=AP
@@ -663,9 +653,9 @@ Report=GuardianGiDeployedAttack
 Burst=2
 
 [BP_RocketLauncherE]:[BP_RocketLauncher]
-Damage=48
-ROF=45
-Range=7
+Damage=30
+ROF=50
+Range=6
 
 [BP_HealGun]
 Damage=-45
@@ -686,31 +676,31 @@ Warhead=Mechanical
 Report=IFVRepair
 
 [BP_InfMortar]
-Damage=55
-ROF=70
-Range=7.5
+Damage=38
+ROF=80
+Range=6.5
 Projectile=Lobbed
 Speed=22
 Warhead=BP_MortarWH
 Report=FlakTrackAttackGround
 
 [BP_InfMortarE]:[BP_InfMortar]
-Damage=75
-Range=8.5
+Damage=50
+Range=7
 
 [BP_MortarGun]
-Damage=90
-ROF=65
-Range=9
+Damage=65
+ROF=70
+Range=7.5
 Projectile=Lobbed
 Speed=24
 Warhead=BP_MortarWH
 Report=GrandCannonAttack
 
 [BP_VolkovCannon]
-Damage=135
-ROF=45
-Range=7
+Damage=85
+ROF=60
+Range=6
 Projectile=Cannon
 Speed=50
 Warhead=BP_VolkovWH
@@ -718,14 +708,14 @@ Report=ApocalypseAttackGround
 Anim=GUNFIRE
 
 [BP_VolkovCannonE]:[BP_VolkovCannon]
-Damage=180
-ROF=35
-Range=8
+Damage=115
+ROF=50
+Range=6.75
 
 [BP_SentinelGun]
-Damage=30
-ROF=25
-Range=6
+Damage=16
+ROF=32
+Range=5.25
 Projectile=InvisibleLow
 Speed=100
 Warhead=SA
@@ -733,39 +723,39 @@ Report=FlakTrackAttackGround
 Burst=2
 
 [BP_SentinelGunE]:[BP_SentinelGun]
-Damage=42
-ROF=20
+Damage=22
+ROF=26
 
 [BP_FlakBurst]
-Damage=38
-ROF=30
-Range=7
+Damage=25
+ROF=40
+Range=6
 Projectile=AAHeatSeeker2
 Speed=60
 Warhead=FlakWH
 Report=PatriotAttack
 
 [BP_GradBarrage]
-Damage=70
-ROF=95
-Range=11
+Damage=45
+ROF=115
+Range=9.5
 MinimumRange=3
 Projectile=Lobbed
 Speed=25
 Warhead=BP_GradWH
 Report=V3Attack
-Burst=4
+Burst=3
 
 [BP_GradBarrageE]:[BP_GradBarrage]
-Damage=95
-ROF=80
-Range=12.5
-Burst=5
+Damage=60
+ROF=95
+Range=10.5
+Burst=4
 
 [BP_QyzylCannon]
-Damage=125
-ROF=55
-Range=6.5
+Damage=78
+ROF=68
+Range=5.75
 Projectile=Cannon
 Speed=45
 Warhead=BP_QyzylWH
@@ -774,44 +764,44 @@ Anim=GUNFIRE
 Burst=2
 
 [BP_QyzylCannonE]:[BP_QyzylCannon]
-Damage=165
-ROF=45
-Range=7.5
+Damage=102
+ROF=58
+Range=6.5
 
 [BP_GradWH]
-CellSpread=2.5
+CellSpread=1.4
 PercentAtMax=0.45
 Wall=yes
 Wood=yes
-Verses=100%,95%,85%,80%,75%,65%,80%,65%,50%,100%,100%
+Verses=90%,85%,80%,75%,70%,60%,80%,65%,50%,100%,100%
 InfDeath=2
 AnimList=TWLT070,XGRYSML1,XGRYMED1
 ProneDamage=70%
 
 [BP_QyzylWH]
-CellSpread=1.0
+CellSpread=0.4
 PercentAtMax=0.5
 Wall=yes
 Wood=yes
-Verses=45%,40%,35%,90%,100%,100%,85%,75%,55%,100%,100%
+Verses=40%,35%,30%,90%,100%,100%,80%,70%,55%,100%,100%
 InfDeath=2
 AnimList=XGRYSML1,XGRYMED1
 
 [BP_MortarWH]
-CellSpread=1.8
+CellSpread=1.0
 PercentAtMax=0.5
 Wall=yes
 Wood=yes
-Verses=100%,90%,80%,65%,55%,45%,75%,60%,40%,100%,100%
+Verses=90%,85%,75%,60%,50%,40%,75%,60%,40%,100%,100%
 InfDeath=2
 AnimList=XGRYSML1,XGRYMED1
 
 [BP_VolkovWH]
-CellSpread=1.2
+CellSpread=0.6
 PercentAtMax=0.5
 Wall=yes
 Wood=yes
-Verses=100%,100%,95%,85%,85%,80%,90%,75%,60%,100%,100%
+Verses=90%,90%,85%,80%,80%,75%,85%,70%,55%,100%,100%
 InfDeath=3
 AnimList=XGRYSML1
 """
@@ -829,17 +819,14 @@ AnimList=XGRYSML1
 [BP_CNST]:[NACNST]
 Image=NACNST
 Foundation=4x4
-CameoPCX=bpcnsti.pcx
 
 [BP_POWR]:[NAPOWR]
 Image=NAPOWR
 Foundation=2x2
-CameoPCX=bppowri.pcx
 
 [BP_REFN]:[NAREFN]
 Image=NAREFN
 Foundation=3x4
-CameoPCX=bprefni.pcx
 
 [BP_BARR]
 Image=BGBARR
@@ -856,7 +843,6 @@ CameoPCX=bpbarri.pcx
 [BP_WEAP]:[NAWEAP]
 Image=NAWEAP
 Foundation=3x5
-CameoPCX=bpweapi.pcx
 
 [BP_AIRF]
 Image=BGAIRF
@@ -897,7 +883,6 @@ CameoPCX=bpacdmi.pcx
 [BP_DOCK]:[NAYARD]
 Image=NAYARD
 Foundation=4x4
-CameoPCX=bpdocki.pcx
 
 [BP_MORT]
 Image=BGMORT
@@ -915,7 +900,6 @@ CameoPCX=bpmorti.pcx
 [BP_PROP]:[NAFLAK]
 Image=NAFLAK
 Foundation=1x1
-CameoPCX=bppropi.pcx
 
 [RCTT]:[CONS]
 CameoPCX=bprctti.pcx
@@ -929,17 +913,82 @@ Sequence=GISequence
 CameoPCX=bpmechi.pcx
 Sequence=EngineerSequence
 
+[MTRPSequence]
+Ready=0,1,1
+Guard=0,1,1
+Prone=86,1,6
+Walk=8,6,6
+FireUp=164,6,6
+Down=260,2,2
+Crawl=86,6,6
+Up=276,2,2
+FireProne=212,6,6
+Idle1=56,15,0,S
+Idle2=71,15,0,E
+Die1=134,15,0
+Die2=149,15,0
+Die3=0,1,1
+Die4=0,1,1
+Die5=0,1,1
+Cheer=56,15,0,E
+Paradrop=0,1,0
+Panic=8,6,6
+
+[AMOBFSequence]
+Ready=0,1,1
+Guard=0,1,1
+Prone=182,1,6
+Walk=8,6,6
+FireUp=86,6,6
+Down=182,1,6
+Crawl=182,6,6
+Up=0,1,1
+FireProne=86,6,6
+Idle1=56,15,0,S
+Idle2=56,15,0,E
+Die1=71,15,0
+Die2=71,15,0
+Die3=0,1,1
+Die4=0,1,1
+Die5=0,1,1
+Cheer=230,8,0,E
+Paradrop=0,1,0
+Panic=134,6,6
+
+[VLKVSequence]
+Ready=0,1,1
+Guard=0,1,1
+Prone=0,1,1
+Walk=8,6,6
+FireUp=101,6,6
+SecondaryFire=101,6,6
+Down=0,1,1
+Crawl=8,6,6
+Up=0,1,1
+FireProne=101,6,6
+SecondaryProne=101,6,6
+Idle1=56,15,0,S
+Idle2=71,15,0,E
+Die1=86,15,0
+Die2=86,15,0
+Die3=0,1,1
+Die4=0,1,1
+Die5=0,1,1
+Cheer=150,8,0,E
+Paradrop=149,1,0
+Panic=8,6,6
+
 [MTRP]:[FLAKT]
 CameoPCX=bpmtrpi.pcx
-Sequence=FlakSequence
+Sequence=MTRPSequence
 
 [AMOBF]:[CONS]
 CameoPCX=bpamobi.pcx
-Sequence=ConSequence
+Sequence=AMOBFSequence
 
 [VLKV]:[BORIS]
 CameoPCX=bpvlkvi.pcx
-Sequence=BorisSequence
+Sequence=VLKVSequence
 
 [CHIT]:[DOG]
 CameoPCX=bpchiti.pcx
@@ -972,7 +1021,7 @@ PrimaryFireFLH=140,25,95
 [HYDF]
 Voxel=yes
 Remapable=yes
-CameoPCX=bphydfi.pcx
+Cameo=HOVRICON
 PrimaryFireFLH=80,0,80
 """
     (OUT_DIR / "art_ext.ini").write_text(art_ext.strip() + "\n", encoding="utf-8")

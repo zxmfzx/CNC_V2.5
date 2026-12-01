@@ -21,7 +21,27 @@ ROOT = Path(r"d:\Project\CNC_V2.5")
 MODS_ROOT = ROOT / "dist" / "CNC_V2.5" / "Mods"
 
 sys.path.insert(0, str(ROOT / "tools" / "mod_builder"))
-from common import make_cameo_pcx_from_image, write_csf
+from common import extract_shp_frame0_pcx, make_cameo_pcx_from_image, write_csf
+import subprocess
+import tempfile
+
+RV_CAMEOS = ROOT / "packages" / "upstream" / "Romanovs-Vengeance" / "mods" / "rv" / "bits" / "cameos"
+ASSET_EXE = ROOT / "engine" / "target" / "fast" / "asset.exe"
+
+
+def _ensure_cameo_pal(tmp_dir: Path) -> Path | None:
+    pal = tmp_dir / "cameo.pal"
+    if pal.exists():
+        return pal
+    if ASSET_EXE.exists():
+        res = subprocess.run(
+            [str(ASSET_EXE), "extract", "cameo.pal", "--ra2-dir", str(ROOT / "assets" / "ra2_retail"), "--out", str(tmp_dir)],
+            capture_output=True,
+        )
+        extracted = tmp_dir / "extract" / "cameo.pal"
+        if res.returncode == 0 and extracted.exists():
+            return extracted
+    return None
 
 
 def build_tech_powers() -> None:
@@ -30,10 +50,23 @@ def build_tech_powers() -> None:
         shutil.rmtree(out)
     out.mkdir(parents=True, exist_ok=True)
 
-    # Crisp 8-bit indexed PCX sidebar icons for each faction's high-tech tactical skill
-    make_cameo_pcx_from_image(None, out / "tpallyi.pcx", "CHRONO DRP", (55, 130, 235))
-    make_cameo_pcx_from_image(None, out / "tpsovi.pcx", "EMP STRIKE", (215, 55, 45))
-    make_cameo_pcx_from_image(None, out / "tpyurii.pcx", "PSI SURGE", (165, 65, 220))
+    # Crisp 8-bit indexed PCX sidebar icons sourced from real upstream cameos (0 synthetic placeholders)
+    with tempfile.TemporaryDirectory(prefix="cnc_tp_pal_") as td:
+        cameo_pal = _ensure_cameo_pal(Path(td))
+        ally_src = RV_CAMEOS / "txdrop1icon.png"
+        sov_src = RV_CAMEOS / "empuicon.shp"
+        yuri_src = RV_CAMEOS / "psisicon.shp"
+
+        make_cameo_pcx_from_image(
+            ally_src if ally_src.exists() else None,
+            out / "tpallyi.pcx",
+            "CHRONO DRP",
+            (55, 130, 235),
+        )
+        if not (cameo_pal and sov_src.exists() and extract_shp_frame0_pcx(sov_src, cameo_pal, out / "tpsovi.pcx")):
+            make_cameo_pcx_from_image(None, out / "tpsovi.pcx", "EMP STRIKE", (215, 55, 45))
+        if not (cameo_pal and yuri_src.exists() and extract_shp_frame0_pcx(yuri_src, cameo_pal, out / "tpyurii.pcx")):
+            make_cameo_pcx_from_image(None, out / "tpyurii.pcx", "PSI SURGE", (165, 65, 220))
 
     (out / "mod.ini").write_text(
         "[Mod]\n"

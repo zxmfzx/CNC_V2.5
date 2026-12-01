@@ -64,6 +64,54 @@ def send_actions(actions: list[dict[str, Any]], house: str | None = None) -> dic
     return _request("POST", "/v1/actions", body)
 
 
+def get_chat(house: str | None = None, since: int = 0) -> dict[str, Any]:
+    q = {"since": str(since)}
+    if house:
+        q["house"] = house
+    return _request("GET", "/v1/chat?" + urllib.parse.urlencode(q))
+
+
+def send_chat(text: str, house: str | None = None, scope: str = "all",
+              persona: str | None = None) -> dict[str, Any]:
+    body: dict[str, Any] = {"text": text, "scope": scope}
+    if house:
+        body["house"] = house
+    if persona:
+        body["persona"] = persona
+    return _request("POST", "/v1/chat", body)
+
+
+def events_path(house: str) -> Path:
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in house)
+    return RUNTIME_DIR / f"events_{safe}.jsonl"
+
+
+def append_event(house: str, event: dict[str, Any]) -> None:
+    try:
+        with events_path(house).open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def read_events(house: str, since_index: int = 0) -> list[dict[str, Any]]:
+    p = events_path(house)
+    if not p.exists():
+        return []
+    out = []
+    for i, line in enumerate(p.read_text(encoding="utf-8").splitlines()):
+        if i < since_index or not line.strip():
+            continue
+        try:
+            ev = json.loads(line)
+            ev["index"] = i
+            out.append(ev)
+        except Exception:
+            pass
+    return out
+
+
 def strategy_path(house: str) -> Path:
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in house)

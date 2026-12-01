@@ -1,6 +1,11 @@
-param(
+﻿param(
     [string]$Profile = "fast",
-    [string]$Ra2Dir = "d:/Project/CNC_V2.5/assets/ra2_retail"
+    [string]$Ra2SourceDir = "",
+    [switch]$Portable = $true,
+    [switch]$CreateZip = $false,
+    [switch]$CreatePatchZip = $false,
+    [string]$ZipPath = "",
+    [string]$PatchZipPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,6 +15,16 @@ $engineDir = Join-Path $root "engine"
 $distDir = Join-Path $root "dist\CNC_V2.5"
 $exeSrc = Join-Path $engineDir "target\$Profile\vera20k.exe"
 
+if ([string]::IsNullOrWhiteSpace($Ra2SourceDir)) {
+    $Ra2SourceDir = Join-Path $root "assets\ra2_retail"
+}
+if ([string]::IsNullOrWhiteSpace($ZipPath)) {
+    $ZipPath = Join-Path $root "dist\CNC_V2.5.zip"
+}
+if ([string]::IsNullOrWhiteSpace($PatchZipPath)) {
+    $PatchZipPath = Join-Path $root "dist\CNC_V2.5_升级补丁.zip"
+}
+
 if (-not (Test-Path $exeSrc)) {
     Write-Error "Built binary not found: $exeSrc"
     exit 1
@@ -17,6 +32,7 @@ if (-not (Test-Path $exeSrc)) {
 
 New-Item -ItemType Directory -Force -Path $distDir, "$distDir\Terrain", "$distDir\Maps", "$distDir\Mods" | Out-Null
 
+# 1. Core engine binary, terrain pack, extra maps, license
 Copy-Item -Path $exeSrc -Destination "$distDir\vera20k.exe" -Force
 Copy-Item -Path "$engineDir\Terrain\vera_ice.mix" -Destination "$distDir\Terrain\" -Force
 Copy-Item -Path "$engineDir\Terrain\vera_ice_tiles.ini" -Destination "$distDir\Terrain\" -Force
@@ -24,7 +40,10 @@ if (Test-Path "$engineDir\maps\Arctic_Circle_16_Ice_Passages.map") {
     Copy-Item -Path "$engineDir\maps\Arctic_Circle_16_Ice_Passages.map" -Destination "$distDir\Maps\" -Force
 }
 Copy-Item -Path "$engineDir\LICENSE-GPL" -Destination "$distDir\" -Force
+$extraMapsDir = Join-Path $root "assets\maps"
+if (Test-Path $extraMapsDir) { Get-ChildItem -Path $extraMapsDir -File | ForEach-Object { Copy-Item -Path $_.FullName -Destination "$distDir\Maps\" -Force } }
 
+# 2. Localization overrides (Simplified Chinese UI & movie subtitles) + LLM AI toolchain
 $i18nDir = Join-Path $root "assets\i18n"
 if (Test-Path $i18nDir) {
     Get-ChildItem -Path $i18nDir -File -Filter "vera20k.*" | ForEach-Object {
@@ -32,14 +51,233 @@ if (Test-Path $i18nDir) {
     }
 }
 
-$configPath = "$distDir\config.toml"
-if (-not (Test-Path $configPath)) {
-    $cfg = Get-Content "$engineDir\config.toml.example" -Encoding UTF8 -Raw
-    $cfg = $cfg -replace 'ra2_dir = "C:/Westwood/RA2"', "ra2_dir = `"$Ra2Dir`""
-    $cfg = $cfg -replace '# settings_dir = "\."', 'settings_dir = "."'
-    $cfg = $cfg -replace '# mod = "MyMod"', 'mods = ["CNC_HD", "Mod_BakuPact", "Mod_Scrin", "Mod_TechPowers", "Mod_TiberiumVeins", "Mod_SmartAI"]'
-    [System.IO.File]::WriteAllText($configPath, $cfg, [System.Text.UTF8Encoding]::new($false))
+$aiSrcDir = Join-Path $root "ai"
+$aiDstDir = Join-Path $distDir "ai"
+if (Test-Path $aiSrcDir) {
+    if (Test-Path $aiDstDir) {
+        Remove-Item -LiteralPath $aiDstDir -Recurse -Force
+    }
+    New-Item -ItemType Directory -Force -Path $aiDstDir | Out-Null
+    foreach ($aiFile in @("SKILL.md", "cnc_client.py", "cnc_mcp_server.py", "cnc_personas.py", "cnc_skill_cli.py", "cnc_tactical_executor.py", "cnc_tricks.py")) {
+        $srcFile = Join-Path $aiSrcDir $aiFile
+        if (Test-Path $srcFile) {
+            Copy-Item -Path $srcFile -Destination "$aiDstDir\$aiFile" -Force
+        }
+    }
 }
 
-Write-Output "Assembled runnable directory: $distDir"
+# 3. Bundle retail archives into dist/CNC_V2.5/ra2_retail (read-only copy from source)
+if ($Portable) {
+    if (-not (Test-Path $Ra2SourceDir)) {
+        Write-Error "Retail asset source directory not found: $Ra2SourceDir"
+        exit 1
+    }
+    $bundledRa2 = Join-Path $distDir "ra2_retail"
+    Write-Host "Syncing retail game archives into $bundledRa2 ..."
+    $null = robocopy $Ra2SourceDir $bundledRa2 /MIR /MT:16 /R:2 /W:1 /NFL /NDL /NJH /NJS
+    if ($LASTEXITCODE -ge 8) {
+        Write-Error "robocopy failed with exit code $LASTEXITCODE"
+        exit 1
+    }
+    $ra2ConfigValue = "ra2_retail"
+} else {
+    $ra2ConfigValue = ($Ra2SourceDir -replace '\\', '/')
+}
+
+# 4. Write portable relative-path config.toml with full 6-mod stack enabled
+$configPath = "$distDir\config.toml"
+$cfgLines = @(
+    "# CNC_V2.5 Portable Configuration (unzip and play anywhere)",
+    "",
+    "[paths]",
+    "ra2_dir = `"$ra2ConfigValue`"",
+    "settings_dir = `".`"",
+    "mods = [`"CNC_HD`", `"Mod_BakuPact`", `"Mod_Scrin`", `"Mod_GDI`", `"Mod_Nod`", `"Mod_Cabal`", `"Mod_Mutant`", `"Mod_TechPowers`", `"Mod_TiberiumVeins`", `"Mod_SmartAI`"]",
+    "",
+    "[ini]",
+    "profile = `"yr`"",
+    "",
+    "[graphics]",
+    "extra_animations = true",
+    "translucent_fog = false",
+    "high_terrain_building_lift = false",
+    "",
+    "[gameplay]",
+    "input_delay_ticks = 15",
+    "pause_on_focus_loss = false",
+    ""
+) -join "`r`n"
+[System.IO.File]::WriteAllText($configPath, $cfgLines, [System.Text.UTF8Encoding]::new($false))
+
+# 5. Clean personal session & test artifacts & write clean default VERA.INI (zh-CN + HD Art ON)
+foreach ($transient in @("replays", "MapPreviews", "wasm-storage", "saves", "logs", "SkirmishSetups.ini", "spawn_result.json", "MapLibrary.json", "MapLibrary.etag")) {
+    $target = Join-Path $distDir $transient
+    if (Test-Path $target) {
+        Remove-Item -LiteralPath $target -Recurse -Force
+    }
+}
+
+$veraIniPath = "$distDir\VERA.INI"
+if ($CreateZip -or $CreatePatchZip -or -not (Test-Path $veraIniPath)) {
+    $veraIni = @(
+        "[Intro]",
+        "Play=no",
+        "[Options]",
+        "GameSpeed=1",
+        "Difficulty=1",
+        "CampDifficulty=1",
+        "ScrollMethod=0",
+        "ScrollRate=1",
+        "AutoScroll=yes",
+        "DetailLevel=2",
+        "SidebarCameoText=yes",
+        "UnitActionLines=yes",
+        "ShowHidden=yes",
+        "ToolTips=yes",
+        "[Audio]",
+        "SoundVolume=0.700000",
+        "VoiceVolume=0.700000",
+        "ScoreVolume=0.250000",
+        "InGameMusic=yes",
+        "[VERA]",
+        "Language=zh-CN",
+        "FullScreen=yes",
+        "Zoom=200",
+        "OriginalShape=no",
+        "Sidebar=150",
+        "SidebarColumns=2",
+        "SkipIntro=yes",
+        "ShiftQueue=yes",
+        "ShiftQueueCount=5",
+        "CommanderFeedback=yes",
+        "MouseWheelZoom=yes",
+        "RightClickOrders=yes",
+        "HouseColorStrength=1",
+        "GraphicsAPI=auto",
+        "HealthBars=1",
+        "Ares=Auto",
+        "Kratos=Auto",
+        "NPatch=Auto",
+        "HdArt=yes",
+        "HdRadar=yes",
+        "HdMapPreviews=yes",
+        "SmoothSidebar=yes",
+        "SmoothOnlineMenus=yes",
+        "VSync=no",
+        "RenderInterpolation=yes",
+        "HighRefreshRateInBattle=yes",
+        "ConvenienceHelp=yes",
+        "TerrainDeformation=yes",
+        "PostEnhance=1",
+        "[Skirmish]",
+        "UnitCount=0",
+        "[LAN]",
+        "UnitCount=0",
+        ""
+    ) -join "`r`n"
+    [System.IO.File]::WriteAllText($veraIniPath, $veraIni, [System.Text.UTF8Encoding]::new($false))
+}
+
+# 6. Write convenient launcher .bat and README
+$batPath = Join-Path $distDir "启动游戏.bat"
+$batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" `"%~dp0vera20k.exe`"`r`n"
+# Save .bat in UTF-8 without BOM (cmd handles ASCII/UTF-8 paths via %~dp0 cleanly)
+[System.IO.File]::WriteAllText($batPath, $batContent, [System.Text.UTF8Encoding]::new($false))
+
+$readmePath = Join-Path $distDir "启动与联机说明.txt"
+$readmeText = @(
+    "============================================================",
+    "  红色警戒 2：尤里的复仇 — CNC V2.5 高清整合免安装版",
+    "============================================================",
+    "",
+    "【一、解压即玩】",
+    "1. 将整个 CNC_V2.5 文件夹解压到任意位置（无需安装，无需原版环境）。",
+    '2. 双击 vera20k.exe（或 启动游戏.bat）即可直接进入游戏。',
+    "3. 默认已启用：",
+    "   - 简体中文界面与中文字幕（同步 0.4.4 完整词条）",
+    "   - CNC_HD 全套高清 2D 建筑/步兵 + 3D 载具 + 高清地形渲染（快捷键 PageUp 切换高清/原版，PageDown 切换画质增强）",
+    "   - 九大完整阵营：原版盟军 / 苏军 / 尤里 + 六大扩展阵营（巴库公约 Baku Pact、思金人 Scrin、GDI、Nod 兄弟会、CABAL 机械智脑、被遗忘者变异人 Mutant）",
+    "   - 科技支援技能 (Mod_TechPowers)、泰伯利亚矿脉生态 (Mod_TiberiumVeins)、公平分档智能战术 AI (Mod_SmartAI)",
+    "   - 现代 RTS 键鼠操作：右键移动/攻击、A+左键移动攻击（右键取消并立即移动）、按住 G+右键编队同速齐步（支持单机/局域网/Shift路径点）、Shift+右键路径点贴边吸附、空格回基地、Z/X/C 变卖/断电/维修",
+    "   - 大模型 AI 席位联机与单机对战：ai/ 目录内置 MCP 服务器与 CLI 工具，支持单/多席位 AI 随机不重复人格抽签、局域网房主统一驱动与双向聊天",
+    "",
+    "【二、好友无服务器直连对战（支持公网 IPv6 与局域网 IPv4）】",
+    "1. 房主建房：",
+    "   - 点击主菜单「网络」->「新建」创建房间。",
+    "   - 进房瞬间游戏会自动选出唯一可用的直连地址（优先公网 IPv6，其次局域网 IPv4），",
+    "     自动复制到剪贴板并在聊天框显示（也可随时点右侧「复制地址」按钮）。",
+    "   - 将该地址发给好友即可。",
+    "",
+    "2. 好友进房：",
+    "   - 点击主菜单「网络」-> 右侧「直连地址」。",
+    "   - 点击「粘贴」（或按 Ctrl+V）填入房主发来的地址，点「连接」即可自动进入房间！",
+    "   - 注：两名玩家的名字不能相同，若重名可在「网络」大厅左上角修改玩家名字。",
+    "",
+    "3. 跨外网 IPv6 直连提示：",
+    "   - 首次启动若弹出 Windows 防火墙提示，请勾选「专用网络 + 公用网络」允许访问。",
+    "   - 若跨宽带通过 IPv6 直连提示无响应，请房主检查家庭光猫/路由器后台是否开启了",
+    "     「IPv6 防火墙拦截入站」，放行 UDP 1234 端口或关闭光猫 IPv6 入站拦截即可直连。",
+    ""
+) -join "`r`n"
+[System.IO.File]::WriteAllText($readmePath, $readmeText, [System.Text.UTF8Encoding]::new($true))
+
+Write-Output "Assembled self-contained directory: $distDir"
 Get-ChildItem $distDir | Select-Object Name, @{N='Type';E={if($_.PSIsContainer){'Dir'}else{'File'}}} | Format-Table -AutoSize
+
+# 7. Optional upgrade patch .zip (excludes ra2_retail and VERA.INI so player settings are preserved)
+if ($CreatePatchZip) {
+    $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
+    if (-not $sevenZip) {
+        Write-Error "7z.exe is required to build ZIP archives cleanly."
+        exit 1
+    }
+    if (Test-Path $PatchZipPath) {
+        Remove-Item -LiteralPath $PatchZipPath -Force
+    }
+    Write-Host "Creating upgrade patch ZIP archive: $PatchZipPath ..."
+    Push-Location $distDir
+    try {
+        $patchEntries = @(
+            "vera20k.exe",
+            "vera20k.zh-CN.ini",
+            "vera20k.zh-CN.subtitles.txt",
+            "config.toml",
+            "LICENSE-GPL",
+            "启动游戏.bat",
+            "启动与联机说明.txt",
+            "Mods",
+            "ai",
+            "Maps",
+            "Terrain"
+        ) | Where-Object { Test-Path $_ }
+        & $sevenZip.Source a -tzip -mx=5 -mmt=on -mcu=on "-x!Mods\CNC_HD" "-x!Mods\CNC_HD\*" $PatchZipPath @patchEntries
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "7z patch archive creation failed with exit code $LASTEXITCODE"
+            exit 1
+        }
+    } finally {
+        Pop-Location
+    }
+    $patchItem = Get-Item $PatchZipPath
+    Write-Output ("Created upgrade patch archive: {0} ({1} MB)" -f $patchItem.FullName, [math]::Round($patchItem.Length / 1MB, 2))
+}
+
+# 8. Optional single-file full .zip packaging via 7-Zip (ZIP64 compatible for >4GB archives)
+if ($CreateZip) {
+    $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
+    if (-not $sevenZip) {
+        Write-Error "7z.exe is required to build a >4GB ZIP64 archive cleanly."
+        exit 1
+    }
+    if (Test-Path $ZipPath) {
+        Remove-Item -LiteralPath $ZipPath -Force
+    }
+    Write-Host "Creating single distributable ZIP archive: $ZipPath ..."
+    & $sevenZip.Source a -tzip -mx=3 -mmt=on -mcu=on $ZipPath $distDir
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "7z archive creation failed with exit code $LASTEXITCODE"
+        exit 1
+    }
+    $zipItem = Get-Item $ZipPath
+    Write-Output ("Created distributable archive: {0} ({1} GB)" -f $zipItem.FullName, [math]::Round($zipItem.Length / 1GB, 2))
+}

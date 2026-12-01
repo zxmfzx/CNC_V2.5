@@ -21,13 +21,18 @@ from cnc_client import (
     AI_DIR,
     RUNTIME_DIR,
     format_battlefield_brief,
+    get_chat,
     get_state,
     get_status,
     load_strategy,
+    read_events,
     save_strategy,
     send_actions,
+    send_chat,
+    strategy_path,
     takeover,
 )
+import cnc_personas
 
 TOOLS = [
     {
@@ -60,6 +65,9 @@ TOOLS = [
                 "auto_power": {"type": "boolean"},
                 "auto_scout": {"type": "boolean"},
                 "auto_retreat_wounded": {"type": "boolean"},
+                "auto_chat": {"type": "boolean"},
+                "sell_dying_buildings": {"type": "boolean"},
+                "tricks": {"type": "array", "items": {"type": "string"}},
                 "build_order": {"type": "array", "items": {"type": "string"}},
                 "unit_mix": {"type": "object", "additionalProperties": {"type": "integer"}},
                 "scout_sectors": {"type": "array", "items": {"type": "string"}},
@@ -74,7 +82,7 @@ TOOLS = [
     },
     {
         "name": "cnc_issue_orders",
-        "description": "Send immediate surgical player-equivalent commands (deploy_mcv, produce, cancel_production, place_building, move, attack_move, attack_target, guard, stop, scatter, deploy, capture, sell_building, repair_building, toggle_power, set_primary, set_rally, fire_superweapon).",
+        "description": "Send immediate surgical player-equivalent commands (deploy_mcv, produce, cancel_production, place_building, move, attack_move, attack_target, guard, stop, scatter, deploy, capture, enter, unload, sell_building, repair_building, toggle_power, set_primary, set_rally, fire_superweapon).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -82,6 +90,68 @@ TOOLS = [
                 "actions": {"type": "array", "items": {"type": "object"}},
             },
             "required": ["actions"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "cnc_party",
+        "description": "Auto-detect all LLM AI seats in the current match, draw unique random persona+playstyle cards, and start/stop one 0.4s tactical executor per LLM seat.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["start", "cards", "stop"]},
+                "reroll": {"type": "boolean", "default": False},
+                "seed": {"type": ["integer", "null"]},
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "cnc_card",
+        "description": "Get the assigned persona + playstyle + sample lines + tricks card for an LLM AI seat.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"house": {"type": "string"}},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "cnc_chat_read",
+        "description": "Read Fog/Alliance-filtered in-game chat lines visible to an LLM AI seat since sequence number `since`.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "house": {"type": "string"},
+                "since": {"type": "integer", "default": 0},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "cnc_chat_send",
+        "description": "Send an in-character chat line from an LLM AI seat to all players or allies only (in both offline skirmish and LAN).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "house": {"type": "string"},
+                "text": {"type": "string"},
+                "scope": {"type": "string", "enum": ["all", "allies"], "default": "all"},
+            },
+            "required": ["text"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "cnc_events",
+        "description": "Read recent battle events detected by the tactical executor for an LLM AI seat (e.g. own_base_attacked, own_building_lost, human_said).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "house": {"type": "string"},
+                "since": {"type": "integer", "default": 0},
+                "limit": {"type": "integer", "default": 20},
+            },
             "additionalProperties": False,
         },
     },
@@ -141,6 +211,71 @@ def _call_tool(name: str, args: dict[str, Any]) -> str:
     if name == "cnc_issue_orders":
         resp = send_actions(args.get("actions", []), args.get("house"))
         return json.dumps(resp, ensure_ascii=False, indent=2)
+    if name == "cnc_party":
+        st = get_status()
+        if not st.get("ok") or not st.get("in_match"):
+            return json.dumps({"ok": False, "error": st.get("error", "not in a match")}, ensure_ascii=False)
+        houses = list(st.get("llm_houses") or [])
+        action = args["action"]
+        if action == "stop":
+            stopped = {}
+            for h in houses:
+                pid_path = _pid_file(h)
+                if pid_path.exists():
+                    pid = int(pid_path.read_text(encoding="utf-8").strip())
+                    try:
+                        os.kill(pid, signal.SIGTERM)
+                    except Exception:
+                        pass
+                    pid_path.unlink(missing_ok=True)
+                    stopped[h] = pid
+                else:
+                    stopped[h] = None
+            return json.dumps({"ok": True, "stopped": stopped}, ensure_ascii=False, indent=2)
+        if not houses:
+            return json.dumps({"ok": False, "error": "no LLM AI seat in this match"}, ensure_ascii=False)
+        match_key = f"{st.get('map_size')}|{'/'.join(h['name'] + ':' + h['country'] for h in st.get('houses', []))}"
+        data = cnc_personas.assign_party(houses, match_key, seed=args.get("seed"), reroll=bool(args.get("reroll")))
+        cards = []
+        for h in houses:
+            c = cnc_personas.card(h)
+            if action == "start":
+                if not strategy_path(h).exists() or args.get("reroll"):
+                    save_strategy(h, dict(c["strategy_preset"]))
+                pid_path = _pid_file(h)
+                if pid_path.exists():
+                    try:
+                        os.kill(int(pid_path.read_text(encoding="utf-8").strip()), signal.SIGTERM)
+                    except Exception:
+                        pass
+                flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS if os.name == "nt" else 0
+                proc = subprocess.Popen(
+                    [sys.executable, str(AI_DIR / "cnc_tactical_executor.py"), "--house", h],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=flags,
+                    cwd=str(AI_DIR),
+                )
+                pid_path.write_text(str(proc.pid), encoding="utf-8")
+                c["executor_pid"] = proc.pid
+            cards.append(c)
+        return json.dumps({"ok": True, "match_key": data["match_key"], "agents_needed": len(houses), "cards": cards}, ensure_ascii=False, indent=2)
+    if name == "cnc_card":
+        house = args.get("house") or ((get_status().get("llm_houses") or [None])[0])
+        c = cnc_personas.card(house) if house else None
+        return json.dumps(c or {"ok": False, "error": "no card; call cnc_party(start) first"}, ensure_ascii=False, indent=2)
+    if name == "cnc_chat_read":
+        return json.dumps(get_chat(args.get("house"), int(args.get("since", 0))), ensure_ascii=False, indent=2)
+    if name == "cnc_chat_send":
+        house = args.get("house") or ((get_status().get("llm_houses") or [None])[0])
+        c = cnc_personas.card(house) if house else None
+        persona = c["persona"] if c else None
+        text = str(args.get("text", ""))[: (c["max_chars"] if c else 40)]
+        return json.dumps(send_chat(text, house, scope=args.get("scope", "all"), persona=persona), ensure_ascii=False, indent=2)
+    if name == "cnc_events":
+        house = args.get("house") or ((get_status().get("llm_houses") or [None])[0])
+        ev = read_events(house, int(args.get("since", 0)))[-int(args.get("limit", 20)):] if house else []
+        return json.dumps({"house": house, "events": ev}, ensure_ascii=False, indent=2)
     if name == "cnc_takeover_house":
         resp = takeover(args["house"], args.get("enabled", True))
         return json.dumps(resp, ensure_ascii=False, indent=2)

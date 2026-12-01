@@ -26,8 +26,11 @@ from cnc_client import (
     load_strategy,
     save_strategy,
     send_actions,
+    strategy_path,
     takeover,
 )
+import cnc_personas
+from cnc_tricks import HumanlikeLayer
 
 # Stock RA2 / YR faction archetypes so default openings work for Allied, Soviet, Yuri,
 # and any incremental faction mod providing `ai_archetype.json` under `dist/CNC_V2.5/Mods/`.
@@ -61,11 +64,38 @@ def _load_mod_archetypes() -> tuple[
         "NAPOWR": {"DOG": 2, "E2": 6, "HTNK": 6, "HTK": 3},
         "YAPOWR": {"INIT": 6, "LTNK": 6, "YTNK": 3},
     }
-    mods_dir = Path(__file__).resolve().parent.parent / "dist" / "CNC_V2.5" / "Mods"
-    if mods_dir.is_dir():
+    # Resolve Mods directory across both repo checkout (`dist/CNC_V2.5/Mods`) and
+    # standalone/patch deployment (`<GameRoot>/Mods` beside `<GameRoot>/ai/`).
+    root_parent = Path(__file__).resolve().parent.parent
+    candidate_dirs = []
+    if os.environ.get("CNC_MODS_DIR"):
+        candidate_dirs.append(Path(os.environ["CNC_MODS_DIR"]))
+    candidate_dirs.extend([
+        root_parent / "Mods",
+        root_parent / "dist" / "CNC_V2.5" / "Mods",
+        Path.cwd() / "Mods",
+    ])
+    mods_dir = next((d for d in candidate_dirs if d.is_dir()), None)
+    if mods_dir is not None:
         for arch_file in sorted(mods_dir.glob("*/ai_archetype.json")):
             try:
                 data = json.loads(arch_file.read_text(encoding="utf-8"))
+                # Newer faction mods (GDI / Nod / CABAL / Forgotten) use a
+                # `role_map` schema; normalize it to the flat one.
+                rm = data.get("role_map")
+                if isinstance(rm, dict):
+                    data = {
+                        "power_plants": rm.get("power", []),
+                        "refineries": rm.get("refinery", []),
+                        "barracks": rm.get("barracks", []),
+                        "war_factories": rm.get("factory", []),
+                        "radars": rm.get("radar", []) + rm.get("airfield", []),
+                        "tech_centers": rm.get("tech", []),
+                        "harvesters": rm.get("harvester", []),
+                        "scouts": rm.get("scout", []),
+                        "default_opening": data.get("default_build_order", []),
+                        "default_mix": data.get("default_unit_mix", {}),
+                    }
                 for dst, key in [
                     (power, "power_plants"),
                     (ref, "refineries"),
@@ -140,6 +170,7 @@ class TacticalExecutor:
         self.scout_cursor = 0
         self.retreated_until: dict[int, float] = {}
         self.cycles = 0
+        self.human: HumanlikeLayer | None = None
 
     def step(self) -> dict[str, Any]:
         status = get_status()
@@ -158,6 +189,10 @@ class TacticalExecutor:
                 return {"status": "waiting_for_llm_seat"}
 
         state = get_state(target_house)
+        if not state.get("ok") and self.house != "auto" and "not an LLM AI seat" in str(state.get("error", "")):
+            # Offline skirmish only: claim the seat, then retry (LAN refuses takeover).
+            takeover(target_house, True)
+            state = get_state(target_house)
         if not state.get("ok"):
             return {"status": "error", "error": state.get("error")}
 
@@ -165,9 +200,13 @@ class TacticalExecutor:
         if h.get("defeated"):
             return {"status": "defeated", "house": target_house}
 
-        # Ensure external claim is active if user pointed executor at a specific seat
-        if not h.get("is_llm_ai") and self.house != "auto":
-            takeover(target_house, True)
+        # Persona / playstyle card: seed the strategy file with the playstyle
+        # preset the first time this house is driven.
+        if self.human is None or self.human.house != target_house:
+            self.human = HumanlikeLayer(target_house)
+            card = cnc_personas.card(target_house)
+            if card and not strategy_path(target_house).exists():
+                save_strategy(target_house, dict(card["strategy_preset"]))
 
         strategy = load_strategy(target_house)
         actions: list[dict[str, Any]] = []
@@ -271,7 +310,12 @@ class TacticalExecutor:
                             else ("GAAIRC" if raw_tid == "AMRADR" and h.get("country") != "Americans" else raw_tid)
                         )
                         needed_so_far[tid] = needed_so_far.get(tid, 0) + 1
-                        if b_counts.get(tid, 0) < needed_so_far[tid]:
+                        # Yuri's Slave Miner deploys as YAREFN building and packs into SMIN vehicle;
+                        # count both so packing up to relocate doesn't trigger redundant refinery builds.
+                        have_cnt = b_counts.get(tid, 0) + (
+                            u_counts.get("SMIN", 0) if tid == "YAREFN" else 0
+                        )
+                        if have_cnt < needed_so_far[tid]:
                             if tid in buildable_ids:
                                 next_building = tid
                             break
@@ -313,6 +357,16 @@ class TacticalExecutor:
             unit_mix = strategy.get("unit_mix") or (
                 DEFAULT_MIX_BY_POWER.get(faction_power, {}) if faction_power else {}
             )
+            # Meme playstyle: one unit type only (cheapest buildable combat infantry/vehicle).
+            if "mono_unit_spam" in (strategy.get("tricks") or []) or (
+                not strategy.get("unit_mix")
+                and (cnc_personas.card(target_house) or {}).get("playstyle_id") == "gimmick"
+            ):
+                cands = [b for b in buildable if b["category"] in ("Infantry", "Vehicle")
+                         and b["type_id"] not in HARVESTERS and "ENG" not in b["type_id"].upper()]
+                if cands:
+                    pick = sorted(cands, key=lambda b: (b["category"] != "Vehicle", b["cost"]))[0]
+                    unit_mix = {pick["type_id"]: 30}
             for cat_name in ("Infantry", "Vehicle", "Aircraft", "Ship"):
                 cat_queue = queued_by_cat.get(cat_name, [])
                 if len(cat_queue) >= 2:
@@ -467,6 +521,13 @@ class TacticalExecutor:
                             "cell": sw_cell,
                         }
                     )
+
+        # 9. Human-like layer: battle events, persona chatter, tricks (骚操作)
+        try:
+            self.human.detect_events(state, strategy, now)
+            actions.extend(self.human.tricks(state, strategy, now, active_combat))
+        except Exception as exc:  # never let flavour break the economy loop
+            print(f"  [humanlike error] {exc}", file=sys.stderr, flush=True)
 
         result = {"status": "ok", "house": target_house, "tick": state["tick"], "actions_sent": len(actions)}
         if actions:
