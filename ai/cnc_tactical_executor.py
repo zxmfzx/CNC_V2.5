@@ -80,8 +80,8 @@ def _load_mod_archetypes() -> tuple[
         for arch_file in sorted(mods_dir.glob("*/ai_archetype.json")):
             try:
                 data = json.loads(arch_file.read_text(encoding="utf-8"))
-                # Newer faction mods (GDI / Nod / CABAL / Forgotten) use a
-                # `role_map` schema; normalize it to the flat one.
+                # Support optional `role_map` schema in third-party RA2 faction mods;
+                # normalize it to the flat schema used below.
                 rm = data.get("role_map")
                 if isinstance(rm, dict):
                     data = {

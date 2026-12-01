@@ -6,8 +6,8 @@ Provides:
 - Binary Westwood CSF stringtable compiler (`write_csf`)
 - 8-bit indexed PCX encoder (`write_pcx_8bit`) compliant with VERA20K's Ares
   non-Phobos PCX decoder (60x48 sidebars, 45x21 flags, RGB565 magenta transparent)
-- SHP (TS/RA2) header, frame cameo converter & frame slicer (`read_shp_info`,
-  `extract_shp_frame0_pcx`, `slice_shp_frames`)
+- SHP (RA2/YR) frame cameo converter & frame slicer (`extract_shp_frame0_pcx`,
+  `slice_shp_frames`)
 - Palette (.pal 6-bit VGA) reader (`read_pal_rgb`)
 """
 
@@ -184,20 +184,6 @@ def read_pal_rgb(path: Path) -> bytes:
     return bytes(out)
 
 
-def read_shp_info(path: Path) -> dict:
-    """Read basic TS/RA2 SHP header (width, height, frame_count)."""
-    raw = path.read_bytes()
-    if len(raw) < 8:
-        return {"valid": False, "width": 0, "height": 0, "frames": 0}
-    zero, width, height, frames = struct.unpack_from("<HHHH", raw, 0)
-    return {
-        "valid": zero == 0 and width > 0 and height > 0 and frames > 0,
-        "width": width,
-        "height": height,
-        "frames": frames,
-    }
-
-
 def extract_shp_frame0_pcx(shp_path: Path, pal_path: Path, dst_pcx: Path, target_size: tuple[int, int] = (60, 48)) -> bool:
     """Decode frame 0 of an uncompressed or RLE-zero TS/RA2 SHP cameo and write 60x48 8-bit PCX."""
     raw = shp_path.read_bytes()
@@ -274,9 +260,9 @@ def slice_shp_frames(src_shp: Path, dst_shp: Path, frame_indices: list[int]) -> 
     """Slice selected frame indices from a TS/RA2 SHP into a new valid SHP.
 
     Preserves exact canvas size, frame sub-rects, compression flags, and pixel
-    payloads byte-for-byte. Used to convert Shattered Paradise's combined
-    building/vehicle SHPs into standard RA2/YR `[idle, damaged, shadow...]` and
-    `*mk.shp` buildup SHPs.
+    payloads byte-for-byte. Used to convert upstream combined building/infantry
+    SHPs into standard RA2/YR `[idle, damaged, shadow...]` and sequence-aligned
+    SHPs.
     """
     raw = src_shp.read_bytes()
     if len(raw) < 8:

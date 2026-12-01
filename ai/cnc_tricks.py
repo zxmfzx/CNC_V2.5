@@ -24,7 +24,7 @@ from typing import Any
 from cnc_client import append_event, get_chat, send_chat
 import cnc_personas
 
-HIGH_VALUE_HINTS = ("TECH", "CNST", "YARD", "WEAP", "ACDM", "SOPS", "HALL", "NEX", "SW", "AIRC", "RADR")
+HIGH_VALUE_HINTS = ("TECH", "CNST", "YARD", "WEAP", "ACDM", "SOPS", "AIRC", "RADR", "AIRF")
 
 
 def _dist2(a, b) -> int:
@@ -32,8 +32,7 @@ def _dist2(a, b) -> int:
 
 
 def _is_engineer(type_id: str) -> bool:
-    t = type_id.upper()
-    return "ENG" in t or t in ("CB_WORK",)
+    return "ENG" in type_id.upper()
 
 
 class HumanlikeLayer:

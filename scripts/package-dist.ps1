@@ -84,7 +84,7 @@ if ($Portable) {
     $ra2ConfigValue = ($Ra2SourceDir -replace '\\', '/')
 }
 
-# 4. Write portable relative-path config.toml with full 6-mod stack enabled
+# 4. Write portable relative-path config.toml with pure RA2/YR + unified Romanov's Vengeance mod stack
 $configPath = "$distDir\config.toml"
 $cfgLines = @(
     "# CNC_V2.5 Portable Configuration (unzip and play anywhere)",
@@ -92,7 +92,7 @@ $cfgLines = @(
     "[paths]",
     "ra2_dir = `"$ra2ConfigValue`"",
     "settings_dir = `".`"",
-    "mods = [`"CNC_HD`", `"Mod_BakuPact`", `"Mod_Scrin`", `"Mod_GDI`", `"Mod_Nod`", `"Mod_Cabal`", `"Mod_Mutant`", `"Mod_TechPowers`", `"Mod_TiberiumVeins`", `"Mod_SmartAI`"]",
+    "mods = [`"CNC_HD`", `"Mod_RomanovsVengeance`", `"Mod_SmartAI`"]",
     "",
     "[ini]",
     "profile = `"yr`"",
@@ -110,12 +110,13 @@ $cfgLines = @(
 [System.IO.File]::WriteAllText($configPath, $cfgLines, [System.Text.UTF8Encoding]::new($false))
 
 # 5. Clean personal session & test artifacts & write clean default VERA.INI (zh-CN + HD Art ON)
-foreach ($transient in @("replays", "MapPreviews", "wasm-storage", "saves", "logs", "SkirmishSetups.ini", "spawn_result.json", "MapLibrary.json", "MapLibrary.etag")) {
+foreach ($transient in @("replays", "MapPreviews", "wasm-storage", "saves", "logs", "SkirmishSetups.ini", "spawn_result.json", "MapLibrary.json", "MapLibrary.etag", "mod-start.txt")) {
     $target = Join-Path $distDir $transient
     if (Test-Path $target) {
         Remove-Item -LiteralPath $target -Recurse -Force
     }
 }
+Get-ChildItem -Path "$distDir\Maps" -Filter "*.installed" -Force -ErrorAction SilentlyContinue | Remove-Item -Force
 
 $veraIniPath = "$distDir\VERA.INI"
 if ($CreateZip -or $CreatePatchZip -or -not (Test-Path $veraIniPath)) {
@@ -196,8 +197,8 @@ $readmeText = @(
     "3. 默认已启用：",
     "   - 简体中文界面与中文字幕（同步 0.4.4 完整词条）",
     "   - CNC_HD 全套高清 2D 建筑/步兵 + 3D 载具 + 高清地形渲染（快捷键 PageUp 切换高清/原版，PageDown 切换画质增强）",
-    "   - 九大完整阵营：原版盟军 / 苏军 / 尤里 + 六大扩展阵营（巴库公约 Baku Pact、思金人 Scrin、GDI、Nod 兄弟会、CABAL 机械智脑、被遗忘者变异人 Mutant）",
-    "   - 科技支援技能 (Mod_TechPowers)、泰伯利亚矿脉生态 (Mod_TiberiumVeins)、公平分档智能战术 AI (Mod_SmartAI)",
+    "   - 统一扩展包 Mod_RomanovsVengeance（16 个可选红警 2 国家：盟军 5 国 / 苏军 4 国 + 越南 / 尤里 5 子派系 / 巴库公约第 4 阵营，纯正原版红警 2 玩法，无技能树与全局升级树）",
+    "   - 公平分档智能战术 AI (Mod_SmartAI，零经济/属性作弊，支持 6 种随机指挥官人格)",
     "   - 现代 RTS 键鼠操作：右键移动/攻击、A+左键移动攻击（右键取消并立即移动）、按住 G+右键编队同速齐步（支持单机/局域网/Shift路径点）、Shift+右键路径点贴边吸附、空格回基地、Z/X/C 变卖/断电/维修",
     "   - 大模型 AI 席位联机与单机对战：ai/ 目录内置 MCP 服务器与 CLI 工具，支持单/多席位 AI 随机不重复人格抽签、局域网房主统一驱动与双向聊天",
     "",

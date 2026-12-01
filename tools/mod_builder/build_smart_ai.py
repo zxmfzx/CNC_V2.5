@@ -11,7 +11,7 @@ Design principles:
   power/tech sniping, oil-derrick capture, base-defense reserves, and tactical micro.
 - 6 hidden per-match random personalities (`[AIPersonalities]` + `[CommanderFeedback]
   AutoRandom=yes`): Rusher, Guerrilla, Steamroller, AirDominance, TurtleTech, Balanced.
-  Covers all 5 factions (Allied, Soviet, Yuri, Baku Pact, Scrin) seamlessly whether
+  Covers all 4 RA2/YR factions (Allied, Soviet, Yuri, Baku Pact) seamlessly whether
   faction expansion mods are enabled or disabled.
 """
 
@@ -118,7 +118,7 @@ def build() -> None:
         "Name=Mod_SmartAI (Fair Skill AI & Random Personalities)\n"
         "Version=1.0\n"
         "Author=CNC_V2.5\n"
-        "About=Zero-cheat skill-tiered Skirmish AI (Rookie/Regular/Pro) with 6 hidden per-match random commander personalities, reactive counters, and Pro tactical micro across all 5 factions.\n"
+        "About=Zero-cheat skill-tiered Skirmish AI (Rookie/Regular/Pro) with 6 hidden per-match random commander personalities, reactive counters, and Pro tactical micro across all 4 RA2/YR factions.\n"
         "Terms=GPL-3.0 Open Source.\n"
         "\n"
         "[Extensions]\n"
@@ -126,39 +126,37 @@ def build() -> None:
         encoding="utf-8",
     )
 
-    # Trigger role groups across all 5 factions (unknown trigger IDs when a faction mod
+    # Trigger role groups across all 4 RA2/YR factions (unknown trigger IDs when a faction mod
     # is unchecked are safely stored/ignored by PersonalityDef without warnings).
     rush_trgs = [
         "SA_AL_RUSH", "SA_SV_RUSH", "SA_YR_RUSH",
-        "BP_TRG_RUSH", "SC_TRG_RUSH",
+        "BP_TRG_RUSH", "RV_TRG_PT_SPDR",
     ]
     guerrilla_trgs = [
         "SA_AL_HARV", "SA_AL_SNIPE", "SA_AL_HERO", "SA_AL_OIL",
         "SA_SV_HARV", "SA_SV_SNIPE", "SA_SV_HERO", "SA_SV_OIL",
         "SA_YR_HARV", "SA_YR_SNIPE", "SA_YR_HERO", "SA_YR_OIL",
         "BP_TRG_HARV", "BP_TRG_SNIPE", "BP_TRG_HERO", "BP_TRG_OIL",
-        "SC_TRG_HARV", "SC_TRG_SNIPE", "SC_TRG_OIL",
+        "RV_TRG_PM_LUNR",
     ]
     steamroller_trgs = [
         "SA_AL_STEAM", "SA_AL_ARMOR",
         "SA_SV_STEAM", "SA_SV_ARMOR",
         "SA_YR_STEAM", "SA_YR_ARMOR",
         "BP_TRG_ARMOR", "BP_TRG_STEAM",
-        "SC_TRG_GROUND", "SC_TRG_STEAM",
     ]
     air_trgs = [
         "SA_AL_AIR_JJ", "SA_AM_AIR_JJ", "SA_AL_AIR_ORCA", "SA_AM_AIR_ORCA", "SA_AL_AIR_BEAG",
         "SA_SV_AIR_ZEP", "SA_SV_AIR_SCHP",
         "SA_YR_AIR_DISK",
         "BP_TRG_AA",
-        "SC_TRG_AIR", "SC_TRG_FLEET",
+        "RV_TRG_VN_KITE", "RV_TRG_PN_MDISK", "RV_TRG_PM_LUNR",
     ]
     turtle_trgs = [
         "SA_AL_GUARD", "SA_AL_SIEGE",
         "SA_SV_GUARD", "SA_SV_SIEGE",
         "SA_YR_GUARD", "SA_YR_SIEGE",
         "BP_TRG_GUARD", "BP_TRG_SIEGE",
-        "SC_TRG_GUARD", "SC_TRG_SIEGE",
     ]
     counter_trgs = [
         "SA_AL_AA_COUNTER", "SA_AL_AA_AM", "SA_AL_AA_ZEP", "SA_AL_AA_DISK", "SA_AL_AA_JJ",
@@ -168,7 +166,6 @@ def build() -> None:
         "SA_YR_AA_COUNTER", "SA_YR_AA_AM", "SA_YR_AA_ZEP", "SA_YR_AA_DISK", "SA_YR_AA_JJ",
         "SA_YR_AT_COUNTER", "SA_YR_ANTI_SUPER",
         "BP_TRG_AA", "BP_TRG_AA_AM", "BP_TRG_AA_ZEP", "BP_TRG_AA_DISK", "BP_TRG_AA_JJ",
-        "SC_TRG_AA", "SC_TRG_AA_AM", "SC_TRG_AA_ZEP", "SC_TRG_AA_DISK", "SC_TRG_AA_JJ",
     ]
 
     def fmt_weights(boost: list[str], boost_pct: int, damp: list[str], damp_pct: int) -> str:
@@ -279,7 +276,7 @@ DestroyWalls=no
 ContentScan=yes
 
 ; ============================================================================
-; 6 Hidden Per-Match Random Commander Personalities (All 5 Factions)
+; 6 Hidden Per-Match Random Commander Personalities (All 4 RA2/YR Factions)
 ; ============================================================================
 
 [AIPersonalities]

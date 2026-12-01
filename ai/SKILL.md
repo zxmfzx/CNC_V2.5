@@ -114,15 +114,17 @@ side while the army hits), `kite_back` (wounded infantry fall back; vehicles alw
 `mono_unit_spam` (meme single-unit army), `harvester_hunt` via `stance:"harass"`.
 Manual combos: load engineers into an APC with `enter`, drive along the edge, `unload`, `capture`.
 
-## 5. Faction type ids (9 factions)
+## 5. Faction type ids (4 RA2/YR sides · 16 playable countries via `Mod_RomanovsVengeance`)
 
-| Role | Allied | Soviet | Yuri | Baku (`BP_`) | Scrin (`SC_`) | GDI (`GD_`) | Nod (`ND_`) | CABAL (`CB_`) | Forgotten (`MU_`) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Power | `GAPOWR` | `NAPOWR` | `YAPOWR` | `BP_POWR` | `SC_POWR` | `GD_POWR` | `ND_POWR` | `CB_POWR` | `MU_POWR` |
-| Refinery | `GAREFN` | `NAREFN` | `YAREFN` | `BP_REFN` | `SC_PROC` | `GD_REFN` | `ND_REFN` | `CB_PROC` | `MU_PROC` |
-| Barracks | `GAPILE` | `NAHAND` | `YABRCK` | `BP_BARR` | `SC_RAX` | `GD_BARR` | `ND_HAND` | `CB_PIT` | `MU_RAX` |
-| Factory | `GAWEAP` | `NAWEAP` | `YAWEAP` | `BP_WEAP` | `SC_WEAP` | `GD_WEAP` | `ND_WEAP` | `CB_WEAP` | `MU_WEAP` |
-| Harvester | `CMIN` | `HARV` | `SMIN` | `BP_HARV` | `SC_HARV` | `GD_HARV` | `ND_HARV` | `CB_HARV` | `MU_HARV` |
+| Role | Allied (5) | Soviet (4 + Vietnam) | Yuri (5 sub-factions) | Baku Pact (`BP_`) |
+| :--- | :--- | :--- | :--- | :--- |
+| Power | `GAPOWR` | `NAPOWR` | `YAPOWR` | `BP_POWR` |
+| Refinery | `GAREFN` | `NAREFN` | `YAREFN` | `BP_REFN` |
+| Barracks | `GAPILE` | `NAHAND` | `YABRCK` | `BP_BARR` |
+| Factory | `GAWEAP` | `NAWEAP` | `YAWEAP` | `BP_WEAP` |
+| Harvester | `CMIN` | `HARV` | `SMIN` | `BP_HARV` |
+
+RV sub-faction exclusives: Vietnam `RV_KITE` (napalm gunship), Lazarus Corps `RV_MDISK` (MagneDisk), Antarctica `RV_EAST02` (Yuri Monolith tower), Transylvania `RV_SPDR` (Mutant Spider), Lunar Eclipse `RV_LUNR` (Lunar Cosmonaut).
 
 Exact ids for your seat: use `brief` → "Buildable Now" (always authoritative) and each mod's
 `dist/CNC_V2.5/Mods/<Mod>/ai_archetype.json`.
