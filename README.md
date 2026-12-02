@@ -57,8 +57,10 @@ Want a pure offline challenge without launching external LLM agents? Our built-i
 - **Human-Like Skill Tiers:** Difficulty scales purely through **skill** — harvester saturation, scouting discipline, reactive counter-builds, harvester hunting, power/tech sniping, neutral oil derrick capture, and tactical micro.
 - **6 Hidden Random Personalities per Match:** *Rusher*, *Guerrilla*, *Steamroller*, *AirDominance*, *TurtleTech*, and *Balanced* — keeping every skirmish unpredictable across all 4 sides.
 
-### 4. Expanded 16-Country Battlefield (`Mod_RomanovsVengeance`)
-Pure classic RA2/YR gameplay (no cluttered commander skill trees or vanilla overrides), expanded to **16 playable countries across 4 distinct sides** ported from the open-source [Romanov's Vengeance](https://github.com/MustaphaTR/Romanovs-Vengeance) (GPL-3.0) project:
+### 4. *(Optional)* Expanded 16-Country Battlefield (`Mod_RomanovsVengeance`)
+> **Vanilla Works Out of the Box:** All mods are **100% optional**. You can play pure vanilla *Red Alert 2* / *Yuri's Revenge* right away — modern controls, Autonomous LLM AI, Fair Smart AI, IPv4/IPv6 P2P multiplayer, and HD art all work natively in vanilla with **no need to download `Romanovs-Vengeance`**.
+
+Want even more factions? Optionally build `Mod_RomanovsVengeance` — pure classic RA2/YR gameplay (no cluttered commander skill trees or vanilla overrides), expanded to **16 playable countries across 4 distinct sides** ported from the open-source [Romanov's Vengeance](https://github.com/MustaphaTR/Romanovs-Vengeance) (GPL-3.0) project:
 - **Allied (5):** Americans, British, French, Germans, Korea
 - **Soviet (5):** Russians, Cuba, Libya, Iraq + **Vietnam** *(Kite Napalm Gunship)*
 - **Yuri / Psi-Corps (5):** Yurigrad + **Lazarus Corps** *(MagneDisk)*, **Antarctica** *(Yuri Monolith)*, **Fortress of Transylvania** *(Mutant Spider)*, **Lunar Eclipse** *(Lunar Cosmonaut)*
@@ -133,16 +135,20 @@ cd ..
 ### 2. Supply Your Own Retail Game Files
 Copy your legally owned RA2/YR retail files into `assets/ra2_retail/` (never commit this folder).
 
-### 3. Build Mods & Package Locally
+### 3. Package & Play (Vanilla Ready — All Mods Optional)
 ```powershell
-# Build Fair Smart AI mod
-python tools/mod_builder/build_smart_ai.py
-
-# (Optional) Clone MustaphaTR/Romanovs-Vengeance into packages/upstream/Romanovs-Vengeance, then:
-python tools/mod_builder/build_romanovs_vengeance.py
-
 # Package into dist/CNC_V2.5/
 powershell -ExecutionPolicy Bypass -File scripts/package-dist.ps1
+
+# Play pure vanilla RA2 / Yuri's Revenge immediately (no mods required):
+powershell -ExecutionPolicy Bypass -File scripts/run-dev.ps1 -NoMod
+
+# (Optional) Build Fair Smart AI mod (zero external repos needed):
+python tools/mod_builder/build_smart_ai.py
+
+# (Optional) Only if you want the 16-country expansion mod:
+# Clone MustaphaTR/Romanovs-Vengeance into packages/upstream/Romanovs-Vengeance, then run:
+python tools/mod_builder/build_romanovs_vengeance.py
 ```
 
 ### 4. Launch Autonomous LLM AI Commanders

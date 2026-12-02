@@ -57,8 +57,10 @@
 - **像真人一样的段位分级：** 难度差异纯粹体现在“水平”上——矿车运营饱和度、侦察精准度、针对性反制出兵、偷袭矿车、精准拆电厂/高科、抢占中立油井与战术微操。
 - **6 种每局随机隐藏性格：** *速推流 (Rusher)*、*游击流 (Guerrilla)*、*装甲平推 (Steamroller)*、*制空流 (AirDominance)*、*龟缩攀科技 (TurtleTech)*、*均衡运营 (Balanced)*，全 4 大阵营无缝适配。
 
-### 4. 16 国 4 阵营经典扩展（`Mod_RomanovsVengeance`）
-坚持纯正红警 2 / 尤里的复仇玩法（无花哨指挥官技能树、不破坏原版单位平衡），移植自开源项目 [Romanov's Vengeance](https://github.com/MustaphaTR/Romanovs-Vengeance)（GPL-3.0），扩展至 **4 大阵营共 16 个完整可玩国家**：
+### 4. *（可选）* 16 国 4 阵营经典扩展（`Mod_RomanovsVengeance`）
+> **纯原版开箱即玩：** 所有 Mod 均为**完全可选**！你完全可以不装任何扩展 Mod 直接游玩纯正原版《红色警戒 2 / 尤里的复仇》——现代 RTS 操控、自主大模型 AI 对战、公平智能 AI、IPv4/IPv6 直连联机、中文汉化与 HD 高清包在原版下全部原生生效，**无需下载 `Romanovs-Vengeance` 仓库**。
+
+如果你想体验更多国家与新阵营，可按需构建 `Mod_RomanovsVengeance`：坚持纯正红警 2 / 尤里的复仇玩法（无花哨指挥官技能树、不破坏原版单位平衡），移植自开源项目 [Romanov's Vengeance](https://github.com/MustaphaTR/Romanovs-Vengeance)（GPL-3.0），扩展至 **4 大阵营共 16 个完整可玩国家**：
 - **盟军（5 国）：** 美国、英国、法国、德国、韩国
 - **苏军（5 国）：** 苏联、古巴、利比亚、伊拉克 + **越南** *（风筝凝固汽油炮艇机）*
 - **尤里 / 心灵军团（5 国）：** 尤里格勒 + **拉撒路军团** *（磁能飞碟）*、**南极洲** *（尤里巨石激光塔）*、**特兰西瓦尼亚要塞** *（变异蜘蛛）*、**月蚀军团** *（月球宇航员）*
@@ -133,16 +135,20 @@ cd ..
 ### 2. 放入你自己的正版游戏资源
 将你合法拥有的红警 2 / 尤里的复仇原版文件放入 `assets/ra2_retail/` 目录（该目录已被 `.gitignore` 忽略，请勿提交）。
 
-### 3. 构建 Mod 并打包运行
+### 3. 打包与运行（纯原版直接畅玩，所有 Mod 均为可选）
 ```powershell
-# 构建公平智能 AI Mod
-python tools/mod_builder/build_smart_ai.py
-
-# （可选）将 MustaphaTR/Romanovs-Vengeance 克隆至 packages/upstream/Romanovs-Vengeance 后运行：
-python tools/mod_builder/build_romanovs_vengeance.py
-
 # 打包绿色版至 dist/CNC_V2.5/
 powershell -ExecutionPolicy Bypass -File scripts/package-dist.ps1
+
+# 直接运行纯正原版红警 2 / 尤里的复仇（无需任何 Mod）：
+powershell -ExecutionPolicy Bypass -File scripts/run-dev.ps1 -NoMod
+
+# （可选）构建公平智能 AI Mod（纯本地脚本生成，不依赖外部仓库）：
+python tools/mod_builder/build_smart_ai.py
+
+# （可选）仅当你想玩 16 国扩展阵营时，才需克隆 MustaphaTR/Romanovs-Vengeance
+# 至 packages/upstream/Romanovs-Vengeance 后运行：
+python tools/mod_builder/build_romanovs_vengeance.py
 ```
 
 ### 4. 启动自主大模型 AI 对战
