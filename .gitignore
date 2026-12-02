@@ -4,6 +4,14 @@ assets/hd_dump/
 packages/
 dist/
 tools/realesrgan/
+*.mix
+*.big
+*.vqa
+*.bik
+*.7z
+*.zip
+*.exe
+*.dll
 
 # Forked VERA20K engine repository (managed as its own git repo on branch cnc-v2.5)
 engine/
