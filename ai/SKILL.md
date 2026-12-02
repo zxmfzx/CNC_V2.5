@@ -42,8 +42,11 @@ python cnc_skill_cli.py status          # check in_match & llm_houses
 python cnc_skill_cli.py party start     # draw unique persona+playstyle cards & start 0.25s reflex executors
 ```
 
-- If your harness can spawn sub-agents, **spawn 1 sub-agent per seat** (`agents_needed`), giving each this `SKILL.md` + its `house` name + its drawn card.
-- For continuous multi-match hosting: `python cnc_skill_cli.py party watch` auto-detects every new match at tick 0, rerolls fresh cards, and restarts executors cleanly.
+- If your harness can spawn sub-agents, **spawn 1 fast sub-agent (`flash` model) per seat** (`agents_needed`), giving each this `SKILL.md` + its `house` name + its drawn card.
+- **Auto-wakeup + Windows-safe daemon combo (recommended for agent harnesses)**:
+  1. Wait for next match: run `python cnc_skill_cli.py party next --no-executors` in background — it blocks until a fresh match with active LLM seats starts, rerolls cards, prints JSON, and exits `0` to wake the coordinator automatically.
+  2. When woken, launch **`python cnc_skill_cli.py party run` as a persistent background daemon (`IsDaemon: true`)** so Windows Job Objects NEVER kill the reflex executors, and spawn 1 **`flash`** sub-agent per seat in parallel!
+- For continuous executor-only hosting: `python cnc_skill_cli.py party watch` auto-detects every new match at tick 0, rerolls fresh cards, and restarts executors cleanly.
 - Stop at match end: `python cnc_skill_cli.py party stop`.
 
 ## 3. The 2-Call Autonomous Commander Loop (Universal for Any Harness)
@@ -72,11 +75,16 @@ python cnc_skill_cli.py wait --house Computer1 --timeout 6
 
 ### Step B — Decide Your Exact Next Step & Execute Atomically (`act`)
 
-Think like a real RA2/YR player — **never repeat a fixed template**:
-- *Economy / Tech*: Should I expand to a 2nd refinery, rush War Factory, grab that neutral `CAOILD`, or climb to T3?
-- *Counter-Play*: Enemy revealed `ZEP`/`RV_KITE` → immediately switch `unit_mix` to AA (`FV`/`HTK`/`FLAKT`/`GGI`)! Enemy spamming tanks → add `SREF`/`YTNK`/`APOC` or flank their harvesters!
-- *Surgical Squad Micro (`manual_army: true`)*: Set `"manual_army": true` whenever you want full manual control of attacks (e.g. split-pushing 2 flanks, sneaking an APC+Engineer along the map edge, pulling wounded tanks back, or holding a bridge choke) instead of letting the reflex layer blob-attack.
-- *High-Frequency Human-Like Chat*: React directly to the live event, player name, unit name, or grudge!
+Think like a **fast, adaptable human RA2/YR player** — **act in <2s, pivot instantly, NEVER waste turns reading source code or debugging**:
+- **Speed & Tempo First**: Don't over-analyze. Glance at `Delta`, `Visible Enemies`, `Buildable Now`, and `Recent Chat`, write `runtime/act_<house>.json`, and execute immediately!
+- **Instant Adaptation & Counter-Play**:
+  - Enemy shows `JUMPJET`/`ORCA`/`BEAG`/`ZEP`/`RV_KITE` → **immediately** pivot `unit_mix` to AA (`FV`/`HTK`/`FLAKT`/`GGI`) + add AA defense (`NASAM`/`NAFLAK`/`YAGGUN`)!
+  - Enemy rushes infantry (`E1`/`E2`/`GGI`/paratroopers) → **immediately** pivot to anti-infantry (`SNIPE`/`DESO`/`ADOG`/`DOG`/`GAPILL`/`NABNKR`)!
+  - Enemy spams tanks or turtles with `GTGCAN` → pivot to counters (`TNKD`/`SREF`/`APOC`/`V3`/`DISK`) or **flank their harvesters / sneak APC+Engineer**!
+  - Base under attack while army is away → switch `stance` to `"defend"` or issue manual `attack_move` home; if enemy committed everything to one side → counter-raid their exposed backline!
+- **Economy & Scaling**: Grab neutral `CAOILD` early, maintain 2–3 refineries + 3–4 harvesters; if credits > 2000, add a 2nd War Factory / Barracks so money turns into army instead of piling up.
+- **Surgical Squad Micro (`manual_army: true`)**: Use `"manual_army": true` when executing multi-prong flanks, sneaking engineers, or focus-firing key targets; switch back to `false` when you want the 0.25s reflex layer to auto-micro and kite!
+- **High-Frequency Human-Like Chat**: React directly to the live event, player name, unit name, or grudge!
 
 Send everything in **ONE `act` call**:
 
@@ -101,7 +109,7 @@ python cnc_skill_cli.py act --house Computer1 --json '{
 }'
 ```
 
-*(PowerShell tip: `--json` supports relaxed unquoted keys, or write JSON to a temp file and pass `--file path.json`. Add `--wait 5` directly to `act` — e.g. `python cnc_skill_cli.py act --house Computer1 --file act.json --wait 5` — to execute your action AND immediately wait for the next event in ONE single shell call!)*
+*(PowerShell best practice: **always write JSON to a temp file like `runtime/act_<house>.json` and pass `--file`** — e.g. `python cnc_skill_cli.py act --house Computer1 --file runtime/act_Computer1.json --wait 5` — to avoid PowerShell quoting/escaping retries AND execute your action + wait for the next event in ONE single shell call!)*
 
 ### Supported `orders` Actions
 `deploy_mcv`, `produce {type_id, count}`, `cancel_production {type_id, all}`,
@@ -119,6 +127,7 @@ python cnc_skill_cli.py act --house Computer1 --json '{
 
 Make the chat feel like a real Chinese RA2 LAN room:
 - **High frequency during action, natural quiet during macro**:
+  - **Mandatory reply on human chat**: Whenever woken by `human_chat` (or `New Events` contains `human_said`), you **MUST** include at least one punchy in-character reply in `"chat"` on that turn — never leave a human player hanging even during intense attacks!
   - When woken by `human_chat`, `ai_chat`, `harvester_lost`, `own_base_attacked`, `enemy_building_killed`, or `new_enemy_type_spotted`: **reply immediately** (cooldown is only **6–8s**, or **3.5s** for hot back-and-forth!). You can send 1–2 short punchy lines (3–18 chars, e.g. `"卧槽矿车！"` / `"中路顶住我马上到"`).
   - During calm macro with no events: stay silent ~50% of turns so it never feels like a spam bot. (**沉默大神** stays mostly silent and only drops rare 2–6 char remarks.)
 - **Be specific, never generic**: Name the actual player (`zhaozheng`), actual unit (`基洛夫`/`光棱`/`矿车`/`油井`), or actual teammate AI!

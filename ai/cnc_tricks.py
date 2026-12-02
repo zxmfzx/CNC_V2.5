@@ -189,7 +189,23 @@ class HumanlikeLayer:
             self._say("oil_captured", now, strategy)
         self.prev_oil_ids = oil_ids
 
-        lost_b = [b for i, b in self.prev_buildings.items() if i not in blds]
+        own_units = state.get("own_units", [])
+        new_smin_cnt = sum(
+            1 for u in own_units if u.get("type_id") == "SMIN" and u["id"] not in self.prev_harvesters
+        )
+        new_yarefn_cnt = sum(
+            1 for i, b in blds.items() if b.get("type_id") == "YAREFN" and i not in self.prev_buildings
+        )
+
+        # Ignore Yuri Slave Miner packing (YAREFN -> SMIN) and deploying (SMIN -> YAREFN)
+        raw_lost_b = [b for i, b in self.prev_buildings.items() if i not in blds]
+        lost_b = []
+        yarefn_packed_quota = new_smin_cnt
+        for b in raw_lost_b:
+            if b.get("type_id") == "YAREFN" and yarefn_packed_quota > 0:
+                yarefn_packed_quota -= 1
+                continue
+            lost_b.append(b)
         if lost_b:
             killer = enemies[0].get("owner") if enemies else None
             self._say(
@@ -198,13 +214,14 @@ class HumanlikeLayer:
                 strategy,
                 detail={"type_id": lost_b[0]["type_id"], "suspect": killer},
             )
-        if self.prev_harvesters - harv:
+        lost_harv_cnt = max(0, len(self.prev_harvesters - harv) - new_yarefn_cnt)
+        if lost_harv_cnt > 0:
             killer = enemies[0].get("owner") if enemies else None
             self._say(
                 "harvester_lost",
                 now,
                 strategy,
-                detail={"lost": len(self.prev_harvesters - harv), "suspect": killer},
+                detail={"lost": lost_harv_cnt, "suspect": killer},
             )
         # Enemy building that was low and is now gone while we had eyes nearby.
         for i, e in self.prev_enemy_bldg.items():

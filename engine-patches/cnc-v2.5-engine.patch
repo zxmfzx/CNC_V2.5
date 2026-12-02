@@ -1,8 +1,8 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index 3aecb12..4a09aaf 100644
+index 71261750..963663ad 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -405,6 +405,14 @@ inherits = "release"
+@@ -422,6 +422,14 @@ inherits = "release"
  lto = "fat"
  codegen-units = 1
  
@@ -18,10 +18,10 @@ index 3aecb12..4a09aaf 100644
  # downloads: optimized for size across every crate as one unit, without the
  # function names only a debugger reads. Optimization levels keep simulation
 diff --git a/src/app/frame.rs b/src/app/frame.rs
-index 0d7011c..818fb4f 100644
+index ebcf4319..bc2e8cbe 100644
 --- a/src/app/frame.rs
 +++ b/src/app/frame.rs
-@@ -1173,6 +1173,10 @@ impl App {
+@@ -1195,6 +1195,10 @@ impl App {
              .renderer
              .gpu
              .set_color_vision_matrix(state.persistence.color_vision_matrix());
@@ -32,7 +32,7 @@ index 0d7011c..818fb4f 100644
          // An open Options page follows the system's playback devices.
          #[cfg(not(all(feature = "wasm", target_arch = "wasm32", target_os = "unknown")))]
          crate::app::shell_main_menu::follow_audio_outputs(
-@@ -2380,6 +2384,21 @@ impl App {
+@@ -2426,6 +2430,21 @@ impl App {
          // are all covered. Every screenshot and capture readback above is
          // encoded earlier in this command buffer and stays uncorrected.
          // Synchronous loading repaints call the same GpuContext helper.
@@ -55,7 +55,7 @@ index 0d7011c..818fb4f 100644
              .renderer
              .gpu
 diff --git a/src/app/frontend/cncnet_spawn.rs b/src/app/frontend/cncnet_spawn.rs
-index be7144f..cd139af 100644
+index be7144f3..cd139af2 100644
 --- a/src/app/frontend/cncnet_spawn.rs
 +++ b/src/app/frontend/cncnet_spawn.rs
 @@ -846,6 +846,18 @@ fn skirmish(
@@ -78,10 +78,10 @@ index be7144f..cd139af 100644
      // leader's Side, Color and team; its other players' are ignored.
      let houses: Vec<_> = session
 diff --git a/src/app/frontend/mods_render.rs b/src/app/frontend/mods_render.rs
-index 251365a..e9aa181 100644
+index 73d7da94..803599d3 100644
 --- a/src/app/frontend/mods_render.rs
 +++ b/src/app/frontend/mods_render.rs
-@@ -146,6 +146,15 @@ pub(crate) fn render_mods_page(
+@@ -148,6 +148,15 @@ pub(crate) fn render_mods_page(
      let mods = &frontend.mods;
      let selected = family_list_selected(&frontend.shell_controller, dialog);
      let enabled = [
@@ -97,7 +97,7 @@ index 251365a..e9aa181 100644
          (mods_shell::USE, mods.switch_to(selected).is_some()),
          (mods_shell::CHECK, mods.picked_is_mod(selected)),
      ];
-@@ -205,6 +214,7 @@ pub(crate) fn render_mods_page(
+@@ -207,6 +216,7 @@ pub(crate) fn render_mods_page(
          let shown = view.top..view.top + geometry.visible_rows;
          let text_w = geometry.row(0).w - 2 * ROW_TEXT_INSET;
          let in_use = crate::i18n::tr("VERA:ModInUse");
@@ -105,7 +105,7 @@ index 251365a..e9aa181 100644
          let cells_of = |id: i32| {
              (id == mods_shell::LIST_ID).then(|| {
                  let rows = page.iter().enumerate();
-@@ -217,14 +227,32 @@ pub(crate) fn render_mods_page(
+@@ -219,14 +229,32 @@ pub(crate) fn render_mods_page(
                          return row;
                      }
                      let (x, rgb) = (ROW_TEXT_INSET, SHELL_TEXT_RGB_ENABLED);
@@ -144,7 +144,7 @@ index 251365a..e9aa181 100644
                      row
                  })
 diff --git a/src/app/frontend/skirmish_session.rs b/src/app/frontend/skirmish_session.rs
-index cd6a6a9..70aec28 100644
+index ef2e1008..1ec8dd7d 100644
 --- a/src/app/frontend/skirmish_session.rs
 +++ b/src/app/frontend/skirmish_session.rs
 @@ -948,7 +948,9 @@ impl MultiplayerShellRuntime {
@@ -186,7 +186,7 @@ index cd6a6a9..70aec28 100644
  }
  
 diff --git a/src/app/frontend/skirmish_shell_render/lan_lobby.rs b/src/app/frontend/skirmish_shell_render/lan_lobby.rs
-index 89e135d..91ec850 100644
+index 0ac2b4d7..3a84449e 100644
 --- a/src/app/frontend/skirmish_shell_render/lan_lobby.rs
 +++ b/src/app/frontend/skirmish_shell_render/lan_lobby.rs
 @@ -81,6 +81,71 @@ fn paint_create_box(
@@ -200,7 +200,7 @@ index 89e135d..91ec850 100644
 +    renderer: &RendererState,
 +    frontend: &FrontendState,
 +    match_state: &MatchState,
-+    process_assets: &ProcessAssets,
++    strings: &Strings,
 +    atlas: &crate::render::skirmish_shell_chrome::SkirmishShellChromeAtlas,
 +    overlay: &mut ShellFrameOverlay,
 +) {
@@ -245,7 +245,7 @@ index 89e135d..91ec850 100644
 +        &renderer.bit_font,
 +        frontend,
 +        match_state,
-+        process_assets,
++        strings,
 +        controller.gui(),
 +        root,
 +        ids,
@@ -261,7 +261,7 @@ index 89e135d..91ec850 100644
  /// BB's message box as it shows, when one is up.
  fn lan_notice(
      lan: &Option<LanShellRuntime>,
-@@ -353,6 +418,16 @@ pub(crate) fn render_lan_lobby(
+@@ -352,6 +417,16 @@ pub(crate) fn render_lan_lobby(
              atlas,
              &mut overlay,
          );
@@ -271,7 +271,7 @@ index 89e135d..91ec850 100644
 +            renderer,
 +            frontend,
 +            match_state,
-+            process_assets,
++            strings,
 +            atlas,
 +            &mut overlay,
 +        );
@@ -279,10 +279,10 @@ index 89e135d..91ec850 100644
      // VERA's send key beside the chat box. The host draws it, so it has to go
      // with the page's slide: otherwise it hangs over the next menu's entrance.
 diff --git a/src/app/frontend/skirmish_shell_render/text.rs b/src/app/frontend/skirmish_shell_render/text.rs
-index cc4abcb..04b1dd4 100644
+index a4eac80f..9548197f 100644
 --- a/src/app/frontend/skirmish_shell_render/text.rs
 +++ b/src/app/frontend/skirmish_shell_render/text.rs
-@@ -362,6 +362,7 @@ fn label_items(
+@@ -360,6 +360,7 @@ fn label_items(
          SkirmishAiRowType::Easy,
          SkirmishAiRowType::Normal,
          SkirmishAiRowType::Hard,
@@ -291,10 +291,10 @@ index cc4abcb..04b1dd4 100644
      .map(SkirmishComboItem::AiType);
      let starts = std::iter::once(LaunchStartPosition::Auto)
 diff --git a/src/app/frontend/state.rs b/src/app/frontend/state.rs
-index 5ab6787..b2a2761 100644
+index 2366bf1d..e3444441 100644
 --- a/src/app/frontend/state.rs
 +++ b/src/app/frontend/state.rs
-@@ -412,9 +412,9 @@ pub(crate) enum ShellMessageBoxPurpose {
+@@ -363,9 +363,9 @@ pub(crate) enum ShellMessageBoxPurpose {
      /// An OK notice (`0xCE`): the updater's failure or what its check found,
      /// or why a mod is not in use (`app::mods`).
      Notice,
@@ -308,10 +308,10 @@ index 5ab6787..b2a2761 100644
      #[cfg(any(
          windows,
 diff --git a/src/app/handler.rs b/src/app/handler.rs
-index ada30ed..0a882d7 100644
+index e92d59ee..a36027f3 100644
 --- a/src/app/handler.rs
 +++ b/src/app/handler.rs
-@@ -1295,6 +1295,15 @@ impl App {
+@@ -1784,6 +1784,15 @@ impl App {
              ScreenPage::NetworkSetup if !chooser_open => {
                  crate::app::input::multiplayer_setup::wheel(state, lines);
              }
@@ -327,7 +327,7 @@ index ada30ed..0a882d7 100644
              // A mission catalog's list. gamemd's list has no wheel case
              // (`0x00618D40`), so Ares's list does not scroll.
              ScreenPage::Campaign if state.process_assets.client_campaigns().is_some() => {
-@@ -1305,6 +1314,7 @@ impl App {
+@@ -1794,6 +1803,7 @@ impl App {
              }
              ScreenPage::Skirmish => {
                  Self::handle_skirmish_shell_mouse_wheel(
@@ -335,7 +335,7 @@ index ada30ed..0a882d7 100644
                      &state.renderer,
                      &mut state.frontend,
                      &state.match_state,
-@@ -1312,6 +1322,15 @@ impl App {
+@@ -1801,6 +1811,15 @@ impl App {
                      lines,
                  );
              }
@@ -351,7 +351,7 @@ index ada30ed..0a882d7 100644
              ScreenPage::InGameShell(_) | ScreenPage::Battlefield
                  if !state.match_state.paused()
                      && !crate::app::input::campaign_input::is_locked(&state.match_state) =>
-@@ -2722,6 +2741,8 @@ impl ApplicationHandler for App {
+@@ -3290,6 +3309,8 @@ impl ApplicationHandler for App {
              {
                  return;
              }
@@ -361,7 +361,7 @@ index ada30ed..0a882d7 100644
                  &mut state.platform,
                  &mut state.frontend,
 diff --git a/src/app/initialize.rs b/src/app/initialize.rs
-index 14af644..54b1a82 100644
+index f22ccfc8..f728b06c 100644
 --- a/src/app/initialize.rs
 +++ b/src/app/initialize.rs
 @@ -523,6 +523,7 @@ impl App {
@@ -373,10 +373,10 @@ index 14af644..54b1a82 100644
          crate::render::hd_art::refresh_pack_available();
          let (window_width, window_height, window_visible) =
 diff --git a/src/app/input/camera.rs b/src/app/input/camera.rs
-index fae594d..f7edb59 100644
+index 960e9e47..efe4ffaf 100644
 --- a/src/app/input/camera.rs
 +++ b/src/app/input/camera.rs
-@@ -1564,7 +1564,12 @@ pub(crate) fn sample_mouse_scroll(
+@@ -1542,7 +1542,12 @@ pub(crate) fn sample_mouse_scroll(
      input_poll: bool,
      steps: ScrollSteps,
  ) -> Option<(f32, f32)> {
@@ -391,10 +391,10 @@ index fae594d..f7edb59 100644
      }
      let movement = match steps {
 diff --git a/src/app/input/chat.rs b/src/app/input/chat.rs
-index bb8047e..9a495c5 100644
+index 885561f1..c04e1079 100644
 --- a/src/app/input/chat.rs
 +++ b/src/app/input/chat.rs
-@@ -548,6 +548,14 @@ fn apply_input(state: &mut AppState, key: EditKey) {
+@@ -540,6 +540,14 @@ fn apply_input(state: &mut AppState, key: EditKey) {
                          &state.match_state,
                          local,
                      );
@@ -406,10 +406,10 @@ index bb8047e..9a495c5 100644
 +                        true,
 +                        "all",
 +                    );
+                     let mut sounds = UiSounds::default();
                      crate::app::input::messages::post_chat_line(
                          &state.platform,
-                         &state.renderer,
-@@ -1052,6 +1060,14 @@ fn send(
+@@ -1076,6 +1084,14 @@ fn send(
          .map(|source| crate::app::match_runtime::network_match::participant_name(session, source))
          .unwrap_or_default();
      let rgb = crate::app::input::messages::player_line_rgb(frontend, match_state, local);
@@ -424,7 +424,7 @@ index bb8047e..9a495c5 100644
      crate::app::input::messages::post_chat_line(
          platform,
          renderer,
-@@ -1190,6 +1206,8 @@ pub(crate) fn receive_packet(
+@@ -1214,6 +1230,8 @@ pub(crate) fn receive_packet(
      text: &str,
  ) {
      let rgb = crate::app::input::messages::packet_player_line_rgb(frontend, match_state, color);
@@ -435,10 +435,10 @@ index bb8047e..9a495c5 100644
          renderer,
 diff --git a/src/app/input/cnc_controls.rs b/src/app/input/cnc_controls.rs
 new file mode 100644
-index 0000000..93a5c1c
+index 00000000..2ff6235c
 --- /dev/null
 +++ b/src/app/input/cnc_controls.rs
-@@ -0,0 +1,605 @@
+@@ -0,0 +1,603 @@
 +//! CNC_V2.5 modern RTS control layer (client input only, zero simulation core changes).
 +//!
 +//! Covers:
@@ -464,10 +464,8 @@ index 0000000..93a5c1c
 +use crate::app::input::hotkeys::{HotkeyBindings, HotkeyCommand};
 +use crate::app::match_runtime::state::MatchState;
 +use crate::app::persistence::PersistenceState;
-+use crate::app::process_assets::ProcessAssets;
 +use crate::app::renderer_state::RendererState;
 +use crate::app::types::OrderMode;
-+use crate::audio::sfx::SfxPlayer;
 +use crate::sim::command::Command;
 +
 +const SHIFT_BIT: u16 = 0x100;
@@ -570,8 +568,8 @@ index 0000000..93a5c1c
 +    diag: &DiagnosticsState,
 +    frontend: &FrontendState,
 +    match_state: &mut MatchState,
-+    process_assets: &ProcessAssets,
-+    sfx_player: &mut Option<SfxPlayer>,
++    strings: &crate::app::strings::Strings,
++    sounds: &mut crate::app::ui_sound::UiSounds,
 +    persistence: &PersistenceState,
 +    physical: KeyCode,
 +) {
@@ -581,8 +579,8 @@ index 0000000..93a5c1c
 +        diag,
 +        frontend,
 +        match_state,
-+        process_assets,
-+        sfx_player,
++        strings,
++        sounds,
 +        persistence,
 +    );
 +    match_state.input.queued_order_mode = OrderMode::AttackMove;
@@ -688,7 +686,7 @@ index 0000000..93a5c1c
 +    diag: &DiagnosticsState,
 +    frontend: &FrontendState,
 +    match_state: &mut MatchState,
-+    process_assets: &ProcessAssets,
++    strings: &crate::app::strings::Strings,
 +    persistence: &PersistenceState,
 +) {
 +    if !persistence.options_profile.right_click_orders
@@ -721,7 +719,7 @@ index 0000000..93a5c1c
 +        diag,
 +        frontend,
 +        match_state,
-+        process_assets,
++        strings,
 +        persistence,
 +    );
 +}
@@ -1045,7 +1043,7 @@ index 0000000..93a5c1c
 +    }
 +}
 diff --git a/src/app/input/commands.rs b/src/app/input/commands.rs
-index aad491c..9b12d91 100644
+index eb022144..c00f7b35 100644
 --- a/src/app/input/commands.rs
 +++ b/src/app/input/commands.rs
 @@ -1106,6 +1106,65 @@ pub(crate) fn ordinary_cell_move_goal_with(
@@ -1115,7 +1113,7 @@ index aad491c..9b12d91 100644
  /// near it ([`Simulation::object_move_click`]).
  ///
 diff --git a/src/app/input/context_order/orders.rs b/src/app/input/context_order/orders.rs
-index e7e1f57..152774a 100644
+index a8e3c72a..0f71d1c1 100644
 --- a/src/app/input/context_order/orders.rs
 +++ b/src/app/input/context_order/orders.rs
 @@ -647,8 +647,46 @@ pub(super) fn finish_order(
@@ -1230,7 +1228,7 @@ index e7e1f57..152774a 100644
              }
              if accepted {
 diff --git a/src/app/input/context_order/queue.rs b/src/app/input/context_order/queue.rs
-index 81cea2e..08d4dfc 100644
+index 1c7f9e3d..d7bd4536 100644
 --- a/src/app/input/context_order/queue.rs
 +++ b/src/app/input/context_order/queue.rs
 @@ -307,11 +307,21 @@ fn queue_context_order(
@@ -1308,7 +1306,7 @@ index 81cea2e..08d4dfc 100644
                              let Some(destination) = destination else {
                                  continue;
 diff --git a/src/app/input/dispatch.rs b/src/app/input/dispatch.rs
-index 1c1643e..bb28af4 100644
+index 3fec7bfd..43368024 100644
 --- a/src/app/input/dispatch.rs
 +++ b/src/app/input/dispatch.rs
 @@ -18,9 +18,9 @@ use crate::app::frontend::state::FrontendState;
@@ -1324,7 +1322,7 @@ index 1c1643e..bb28af4 100644
      compute_type_select_box_mutation_with_playfield,
      compute_type_select_click_mutation_with_playfield, map_entity_creation_order,
      pick_entity_at_point,
-@@ -673,7 +673,7 @@ pub(crate) fn band_box_left_up(
+@@ -707,7 +707,7 @@ pub(crate) fn band_box_left_up(
          persistence,
          click,
      );
@@ -1333,7 +1331,7 @@ index 1c1643e..bb28af4 100644
      match_state.input.touch_force_fire = false;
  }
  
-@@ -1028,7 +1028,10 @@ fn tactical_left_up(
+@@ -1062,7 +1062,10 @@ fn tactical_left_up(
              ))
          },
      ) {
@@ -1345,7 +1343,7 @@ index 1c1643e..bb28af4 100644
          ClickActionRoute::ContextOrder(ContextClick::Select) => false,
          ClickActionRoute::ContextOrder(ContextClick::Pick) | ClickActionRoute::Selection => shift,
      };
-@@ -1055,31 +1058,63 @@ fn tactical_left_up(
+@@ -1089,31 +1092,63 @@ fn tactical_left_up(
              now,
              (window_point.0.round() as i32, window_point.1.round() as i32),
          );
@@ -1368,8 +1366,8 @@ index 1c1643e..bb28af4 100644
 -                diag,
 -                frontend,
 -                match_state,
--                process_assets,
--                sfx_player,
+-                strings,
+-                sounds,
 -                persistence,
 -                mutation,
 -                ORDINARY_SELECTION_VOICE_POLICY,
@@ -1384,8 +1382,8 @@ index 1c1643e..bb28af4 100644
 +                        diag,
 +                        frontend,
 +                        match_state,
-+                        process_assets,
-+                        sfx_player,
++                        strings,
++                        sounds,
 +                        persistence,
 +                        mutation,
 +                        ORDINARY_SELECTION_VOICE_POLICY,
@@ -1403,8 +1401,8 @@ index 1c1643e..bb28af4 100644
 +                        diag,
 +                        frontend,
 +                        match_state,
-+                        process_assets,
-+                        sfx_player,
++                        strings,
++                        sounds,
 +                        persistence,
 +                        SelectionMutation {
 +                            clear: true,
@@ -1429,7 +1427,7 @@ index 1c1643e..bb28af4 100644
          }
      }
      let mut queued_selection: Option<SelectionMutation> = None;
-@@ -1236,7 +1271,7 @@ fn tactical_left_up(
+@@ -1270,7 +1305,7 @@ fn tactical_left_up(
                      let preflight_order = band_preflight_order
                          .as_deref()
                          .unwrap_or(screen_order.as_slice());
@@ -1438,7 +1436,7 @@ index 1c1643e..bb28af4 100644
                          crate::app::input::entity_pick::presented(
                              platform,
                              frontend,
-@@ -1317,44 +1352,38 @@ fn tactical_left_up(
+@@ -1351,44 +1386,38 @@ fn tactical_left_up(
      }
  }
  
@@ -1496,7 +1494,7 @@ index 1c1643e..bb28af4 100644
          fog,
          preferred_local_owner_name(match_state).as_deref(),
          world_x,
-@@ -1370,7 +1399,7 @@ fn double_click_type_select(
+@@ -1404,7 +1433,7 @@ fn double_click_type_select(
  ///
  /// Display4AAD30's represented cursor rungs belong to MatchInputState.
  /// This existing selection owner handles its final UnselectAll48DC90 rung.
@@ -1505,7 +1503,7 @@ index 1c1643e..bb28af4 100644
      platform: &PlatformState,
      renderer: &RendererState,
      diag: &DiagnosticsState,
-@@ -1432,6 +1461,18 @@ fn handle_tactical_right_click(
+@@ -1466,6 +1495,18 @@ fn handle_tactical_right_click(
      // admission, modifiers, audio, feedback and network scheduling. Never
      // fall through to selection on a refused right-click command.
      if persistence.options_profile.right_click_orders {
@@ -1518,13 +1516,13 @@ index 1c1643e..bb28af4 100644
 +            diag,
 +            frontend,
 +            match_state,
-+            process_assets,
++            strings,
 +            persistence,
 +        );
          try_queue_context_order(
              platform,
              renderer,
-@@ -1444,7 +1485,7 @@ fn handle_tactical_right_click(
+@@ -1478,7 +1519,7 @@ fn handle_tactical_right_click(
              ContextOrderTarget::ScreenPoint(match_state.input.cursor_x, match_state.input.cursor_y),
              true,
          );
@@ -1533,7 +1531,7 @@ index 1c1643e..bb28af4 100644
          match_state.input.touch_force_fire = false;
      } else {
          unselect_all(
-@@ -1608,6 +1649,15 @@ pub(crate) fn minimap_mouse(
+@@ -1642,6 +1683,15 @@ pub(crate) fn minimap_mouse(
              ) {
                  match_state.input.cancel_minimap_press();
              } else {
@@ -1543,17 +1541,17 @@ index 1c1643e..bb28af4 100644
 +                    diag,
 +                    frontend,
 +                    match_state,
-+                    process_assets,
++                    strings,
 +                    persistence,
 +                );
                  crate::app::input::radar::finish_order_press(
                      platform,
                      renderer,
 diff --git a/src/app/input/dispatch/hotkey_dispatch.rs b/src/app/input/dispatch/hotkey_dispatch.rs
-index c97759e..eecb76e 100644
+index b207a7d9..9d720b90 100644
 --- a/src/app/input/dispatch/hotkey_dispatch.rs
 +++ b/src/app/input/dispatch/hotkey_dispatch.rs
-@@ -154,7 +154,8 @@ fn execute_type_select_tap(
+@@ -155,7 +155,8 @@ fn execute_type_select_tap(
              preferred_local_owner_name(match_state).as_deref(),
              crate::app::state::active_rules(frontend, match_state),
              Some(sim.interner()),
@@ -1563,27 +1561,35 @@ index c97759e..eecb76e 100644
              sim.playfield_bounds().is_some(),
          )
      };
-@@ -218,6 +219,19 @@ fn handle_hotkey_pressed_inner(
+@@ -219,6 +220,27 @@ fn handle_hotkey_pressed_inner(
          return;
      }
      match resolution {
 +        HotkeyResolution::Command(HotkeyCommand::AttackMove) => {
++            let mut sounds = UiSounds::default();
 +            crate::app::input::cnc_controls::arm_attack_move(
 +                &state.platform,
 +                &state.renderer,
 +                &state.diag,
 +                &state.frontend,
 +                &mut state.match_state,
-+                &state.process_assets,
-+                &mut state.audio.sfx_player,
++                &state.strings,
++                &mut sounds,
 +                &state.persistence,
 +                physical_code,
++            );
++            play_ui_sounds(
++                &state.frontend,
++                &state.match_state,
++                &state.process_assets,
++                &mut state.audio.sfx_player,
++                sounds,
 +            );
 +        }
          HotkeyResolution::Command(command) => dispatch_retail_hotkey(
              &mut state.platform,
              &mut state.renderer,
-@@ -318,6 +332,33 @@ fn select_sidebar_tab_command(
+@@ -324,6 +346,33 @@ fn select_sidebar_tab_command(
      }
  }
  
@@ -1617,7 +1623,7 @@ index c97759e..eecb76e 100644
  /// The tail of the Structures and Defense tab commands: Building7342A0 and
  /// Building7342B0 hand the tab's completed building to
  /// `ObjectClass::FindFactory` 5F5C20 (0,0), with Ares (0,1)
-@@ -354,6 +395,7 @@ pub(crate) fn place_ready_building_for_tab(
+@@ -360,6 +409,7 @@ pub(crate) fn place_ready_building_for_tab(
              .sidebar_projection
              .model
              .ready_building_for_tab(sim, owner_id, tab)
@@ -1625,7 +1631,7 @@ index c97759e..eecb76e 100644
              .and_then(|(type_id, held)| {
                  // Manual_Place4FB840 refuses a null factory; placement start
                  // centres the foundation on it.
-@@ -749,6 +791,8 @@ fn dispatch_retail_hotkey(
+@@ -763,6 +813,8 @@ fn dispatch_retail_hotkey(
                  persistence,
              )
          }
@@ -1634,8 +1640,8 @@ index c97759e..eecb76e 100644
          HotkeyCommand::Options => handle_options_hotkey(
              platform,
              renderer,
-@@ -888,6 +932,53 @@ fn dispatch_retail_hotkey(
-             &mut audio.sfx_player,
+@@ -914,6 +966,63 @@ fn dispatch_retail_hotkey(
+             &mut sounds,
              persistence,
          ),
 +        HotkeyCommand::AttackMove => {
@@ -1644,26 +1650,34 @@ index c97759e..eecb76e 100644
 +        HotkeyCommand::SetPrimaryFactory => {
 +            crate::app::input::cnc_controls::set_selected_primary_factory(frontend, match_state);
 +        }
-+        HotkeyCommand::SelectAllCombat => selection_navigation::execute_select_all_combat(
-+            platform,
-+            renderer,
-+            diag,
-+            frontend,
-+            match_state,
-+            process_assets,
-+            &mut audio.sfx_player,
-+            persistence,
-+        ),
-+        HotkeyCommand::SelectAllUnits => selection_navigation::execute_select_all_units(
-+            platform,
-+            renderer,
-+            diag,
-+            frontend,
-+            match_state,
-+            process_assets,
-+            &mut audio.sfx_player,
-+            persistence,
-+        ),
++        HotkeyCommand::SelectAllCombat => {
++            let mut sounds = UiSounds::default();
++            selection_navigation::execute_select_all_combat(
++                platform,
++                renderer,
++                diag,
++                frontend,
++                match_state,
++                strings,
++                &mut sounds,
++                persistence,
++            );
++            play_ui_sounds(frontend, match_state, process_assets, &mut audio.sfx_player, sounds);
++        }
++        HotkeyCommand::SelectAllUnits => {
++            let mut sounds = UiSounds::default();
++            selection_navigation::execute_select_all_units(
++                platform,
++                renderer,
++                diag,
++                frontend,
++                match_state,
++                strings,
++                &mut sounds,
++                persistence,
++            );
++            play_ui_sounds(frontend, match_state, process_assets, &mut audio.sfx_player, sounds);
++        }
 +        HotkeyCommand::TogglePostEnhance => {
 +            let next = persistence.options_profile.post_enhance.next();
 +            persistence.options_profile.post_enhance = next;
@@ -1672,27 +1686,29 @@ index c97759e..eecb76e 100644
 +                platform,
 +                &persistence.options_profile,
 +            );
++            let mut sounds = UiSounds::default();
 +            crate::app::input::messages::post_post_enhance(
 +                platform,
 +                renderer,
 +                diag,
 +                frontend,
 +                match_state,
-+                process_assets,
-+                &mut audio.sfx_player,
++                strings,
++                &mut sounds,
 +                persistence,
 +                next,
 +            );
++            play_ui_sounds(frontend, match_state, process_assets, &mut audio.sfx_player, sounds);
 +            log::info!("Battlefield post-enhance: {next:?}");
 +        }
          HotkeyCommand::FpsCounter => {
              crate::app::presentation::ares_tactical_text::execute_fps_counter(frontend, match_state)
          }
 diff --git a/src/app/input/dispatch/sidebar.rs b/src/app/input/dispatch/sidebar.rs
-index 3a20d8f..b81941a 100644
+index 48ee869b..996e789b 100644
 --- a/src/app/input/dispatch/sidebar.rs
 +++ b/src/app/input/dispatch/sidebar.rs
-@@ -703,8 +703,25 @@ fn apply_sidebar_action_inner(
+@@ -696,8 +696,33 @@ fn apply_sidebar_action_inner(
              crate::app::input::diplomacy::DiplomacyRequest::SidebarButton,
          ),
          SidebarAction::SelectTab(tab) => {
@@ -1704,23 +1720,31 @@ index 3a20d8f..b81941a 100644
 +                tab,
 +                crate::ui::sidebar::SidebarTab::Building | crate::ui::sidebar::SidebarTab::Defense
 +            ) {
++                let mut sounds = UiSounds::default();
 +                super::hotkey_dispatch::place_ready_building_for_tab(
 +                    platform,
 +                    renderer,
 +                    diag,
 +                    frontend,
 +                    match_state,
-+                    process_assets,
-+                    &mut audio.sfx_player,
++                    strings,
++                    &mut sounds,
 +                    persistence,
 +                    tab,
++                );
++                play_ui_sounds(
++                    frontend,
++                    match_state,
++                    process_assets,
++                    &mut audio.sfx_player,
++                    sounds,
 +                );
 +            }
          }
          SidebarAction::CameoPress {
              type_id,
 diff --git a/src/app/input/entity_pick.rs b/src/app/input/entity_pick.rs
-index 0b84e7a..ba95c3a 100644
+index e580e642..2e4fe535 100644
 --- a/src/app/input/entity_pick.rs
 +++ b/src/app/input/entity_pick.rs
 @@ -808,6 +808,7 @@ pub(crate) fn compute_box_selection_snapshot(
@@ -1957,7 +1981,7 @@ index 0b84e7a..ba95c3a 100644
      source: impl PickSource,
      screen_order: &[u64],
 diff --git a/src/app/input/hotkeys.rs b/src/app/input/hotkeys.rs
-index ed6c686..db576da 100644
+index 6d0e2c85..0d415bf1 100644
 --- a/src/app/input/hotkeys.rs
 +++ b/src/app/input/hotkeys.rs
 @@ -170,6 +170,16 @@ pub(crate) enum HotkeyCommand {
@@ -2019,25 +2043,8 @@ index ed6c686..db576da 100644
          bindings
      }
  
-@@ -1586,13 +1605,15 @@ mod tests {
-             ),
-             Some(HotkeyCommand::Options)
-         );
-+        // CNC_V2.5 does not force Space to CenterOnRadarEvent (Space defaults
-+        // to CenterBase and remains freely rebindable via KEYBOARDMD.INI).
-         assert_eq!(
-             bindings.resolve(
-                 &Key::Named(NamedKey::Space),
-                 KeyLocation::Standard,
-                 ModifiersState::empty()
-             ),
--            Some(HotkeyCommand::CenterOnRadarEvent)
-+            Some(HotkeyCommand::DeployObject)
-         );
-         assert_eq!(
-             bindings.resolve(
 diff --git a/src/app/input/hotkeys/catalog.rs b/src/app/input/hotkeys/catalog.rs
-index 6456c08..c6a9923 100644
+index 6456c081..c6a9923e 100644
 --- a/src/app/input/hotkeys/catalog.rs
 +++ b/src/app/input/hotkeys/catalog.rs
 @@ -935,15 +935,57 @@ const RETAIL_COMMANDS: [CommandMetadata; 86] = [
@@ -2108,10 +2115,10 @@ index 6456c08..c6a9923 100644
  /// Ares 3.0's player commands, in `Ares::RegisterCommands` order
  /// (`src/Ares.Commands.cpp`). The keyboard page lists them while Ares plays
 diff --git a/src/app/input/keyboard.rs b/src/app/input/keyboard.rs
-index 7b8235a..f3372df 100644
+index f062dae9..a309082f 100644
 --- a/src/app/input/keyboard.rs
 +++ b/src/app/input/keyboard.rs
-@@ -96,6 +96,12 @@ pub(crate) fn in_game_key_edge(
+@@ -98,6 +98,12 @@ pub(crate) fn in_game_key_edge(
      }
      let is_escape = matches!(edge.logical, Key::Named(NamedKey::Escape));
      let locked = crate::app::input::campaign_input::is_locked(&state.match_state);
@@ -2124,7 +2131,7 @@ index 7b8235a..f3372df 100644
      // Esc dismisses a client module's node before the game's own Escape
      // (RFC 0001 section 10, `Dismiss`).
      if is_escape
-@@ -422,7 +428,10 @@ pub(crate) fn open(
+@@ -438,7 +444,10 @@ pub(crate) fn open(
      let commands = registered_commands()
          .iter()
          .enumerate()
@@ -2137,10 +2144,10 @@ index 7b8235a..f3372df 100644
              #[cfg(feature = "phobos")]
              {
 diff --git a/src/app/input/messages.rs b/src/app/input/messages.rs
-index ee2b7fe..b549f03 100644
+index ebb6e9bd..f8a09a63 100644
 --- a/src/app/input/messages.rs
 +++ b/src/app/input/messages.rs
-@@ -1377,10 +1377,17 @@ pub(crate) fn post_chat_line(
+@@ -1379,10 +1379,17 @@ pub(crate) fn post_chat_line(
      text: &str,
      rgb: [f32; 3],
  ) {
@@ -2160,7 +2167,7 @@ index ee2b7fe..b549f03 100644
      post_resolved_message(
          platform,
          renderer,
-@@ -1960,6 +1967,39 @@ pub(crate) fn post_hd_art(
+@@ -1962,6 +1969,39 @@ pub(crate) fn post_hd_art(
      );
  }
  
@@ -2171,8 +2178,8 @@ index ee2b7fe..b549f03 100644
 +    diag: &DiagnosticsState,
 +    frontend: &FrontendState,
 +    match_state: &mut MatchState,
-+    process_assets: &ProcessAssets,
-+    sfx_player: &mut Option<SfxPlayer>,
++    strings: &Strings,
++    sounds: &mut UiSounds,
 +    persistence: &PersistenceState,
 +    mode: crate::render::post_enhance::PostEnhanceMode,
 +) {
@@ -2188,8 +2195,8 @@ index ee2b7fe..b549f03 100644
 +        diag,
 +        frontend,
 +        match_state,
-+        process_assets,
-+        sfx_player,
++        strings,
++        sounds,
 +        persistence,
 +        &text,
 +        false,
@@ -2200,7 +2207,7 @@ index ee2b7fe..b549f03 100644
  pub(super) fn post_command_backpressure(
      platform: &PlatformState,
      renderer: &RendererState,
-@@ -2419,10 +2459,19 @@ fn message_rows(
+@@ -2408,10 +2448,19 @@ fn message_rows(
      let composition_x = edit
          .as_ref()
          .map_or(x, |row| x + font.text_width(&row.text) as f32);
@@ -2222,10 +2229,10 @@ index ee2b7fe..b549f03 100644
              x,
              text: m.text.clone(),
 diff --git a/src/app/input/mod.rs b/src/app/input/mod.rs
-index a6156b4..1e849f5 100644
+index 8773676f..90285a5f 100644
 --- a/src/app/input/mod.rs
 +++ b/src/app/input/mod.rs
-@@ -7,6 +7,7 @@ pub mod android_mouse;
+@@ -9,6 +9,7 @@ pub mod android_mouse;
  #[cfg(any(target_os = "android", test))]
  pub mod android_stylus;
  pub(crate) mod autoload;
@@ -2234,10 +2241,10 @@ index a6156b4..1e849f5 100644
  pub(crate) mod build_repeat;
  pub(crate) mod camera;
 diff --git a/src/app/input/multiplayer_setup.rs b/src/app/input/multiplayer_setup.rs
-index cb11043..da42322 100644
+index ed76cd02..8ec14b14 100644
 --- a/src/app/input/multiplayer_setup.rs
 +++ b/src/app/input/multiplayer_setup.rs
-@@ -354,6 +354,22 @@ pub(crate) fn key_press(state: &mut AppState, code: Option<KeyCode>, text: Optio
+@@ -406,6 +406,22 @@ pub(crate) fn key_press(state: &mut AppState, code: Option<KeyCode>, text: Optio
      ) else {
          return;
      };
@@ -2261,7 +2268,7 @@ index cb11043..da42322 100644
      // inert there; a free Escape opens VERA's Esc menu before it gets here.
      // Enter appends CRLF before shared5EDD00/5DE360 submission.
 diff --git a/src/app/input/planning_mode.rs b/src/app/input/planning_mode.rs
-index 76fe534..ce2bcbe 100644
+index 2c6a1a3b..a96d5d7d 100644
 --- a/src/app/input/planning_mode.rs
 +++ b/src/app/input/planning_mode.rs
 @@ -82,6 +82,9 @@ impl PlanningInputState {
@@ -2286,7 +2293,7 @@ index 76fe534..ce2bcbe 100644
 +    diag: &DiagnosticsState,
 +    frontend: &FrontendState,
 +    match_state: &mut MatchState,
-+    process_assets: &ProcessAssets,
++    strings: &Strings,
 +    persistence: &PersistenceState,
 +) {
 +    set_active(
@@ -2295,7 +2302,7 @@ index 76fe534..ce2bcbe 100644
 +        diag,
 +        frontend,
 +        match_state,
-+        process_assets,
++        strings,
 +        persistence,
 +        true,
 +        None,
@@ -2306,11 +2313,11 @@ index 76fe534..ce2bcbe 100644
  /// button); the retail hotkey route is the keyboard's.
  pub(crate) fn toggle(
 diff --git a/src/app/input/power_mode.rs b/src/app/input/power_mode.rs
-index 31d37e5..ac2d6ce 100644
+index c20563b8..63859861 100644
 --- a/src/app/input/power_mode.rs
 +++ b/src/app/input/power_mode.rs
 @@ -33,9 +33,9 @@ pub(crate) fn execute_command(
-     sfx_player: &mut Option<SfxPlayer>,
+     sounds: &mut UiSounds,
      persistence: &PersistenceState,
  ) {
 -    if !crate::app::state::active_rules(frontend, match_state)
@@ -2323,7 +2330,7 @@ index 31d37e5..ac2d6ce 100644
      }
      let has_building = match_state
 diff --git a/src/app/input/selection_navigation.rs b/src/app/input/selection_navigation.rs
-index 767bf41..bd8501f 100644
+index 5e7be588..50d1ffcb 100644
 --- a/src/app/input/selection_navigation.rs
 +++ b/src/app/input/selection_navigation.rs
 @@ -339,6 +339,168 @@ pub(super) fn execute_combatant_selection(
@@ -2378,8 +2385,8 @@ index 767bf41..bd8501f 100644
 +    diag: &DiagnosticsState,
 +    frontend: &FrontendState,
 +    match_state: &mut MatchState,
-+    process_assets: &ProcessAssets,
-+    sfx_player: &mut Option<SfxPlayer>,
++    strings: &Strings,
++    sounds: &mut UiSounds,
 +    persistence: &PersistenceState,
 +    combat_only: bool,
 +) {
@@ -2410,8 +2417,8 @@ index 767bf41..bd8501f 100644
 +        diag,
 +        frontend,
 +        match_state,
-+        process_assets,
-+        sfx_player,
++        strings,
++        sounds,
 +        persistence,
 +        mutation,
 +        super::SelectionVoicePolicy::EveryAdded,
@@ -2433,7 +2440,7 @@ index 767bf41..bd8501f 100644
 +        diag,
 +        frontend,
 +        match_state,
-+        process_assets,
++        strings,
 +        persistence,
 +        outcome.csf_key(),
 +    );
@@ -2450,8 +2457,8 @@ index 767bf41..bd8501f 100644
 +    diag: &DiagnosticsState,
 +    frontend: &FrontendState,
 +    match_state: &mut MatchState,
-+    process_assets: &ProcessAssets,
-+    sfx_player: &mut Option<SfxPlayer>,
++    strings: &Strings,
++    sounds: &mut UiSounds,
 +    persistence: &PersistenceState,
 +) {
 +    execute_map_wide_unit_selection(
@@ -2460,8 +2467,8 @@ index 767bf41..bd8501f 100644
 +        diag,
 +        frontend,
 +        match_state,
-+        process_assets,
-+        sfx_player,
++        strings,
++        sounds,
 +        persistence,
 +        true,
 +    );
@@ -2475,8 +2482,8 @@ index 767bf41..bd8501f 100644
 +    diag: &DiagnosticsState,
 +    frontend: &FrontendState,
 +    match_state: &mut MatchState,
-+    process_assets: &ProcessAssets,
-+    sfx_player: &mut Option<SfxPlayer>,
++    strings: &Strings,
++    sounds: &mut UiSounds,
 +    persistence: &PersistenceState,
 +) {
 +    execute_map_wide_unit_selection(
@@ -2485,8 +2492,8 @@ index 767bf41..bd8501f 100644
 +        diag,
 +        frontend,
 +        match_state,
-+        process_assets,
-+        sfx_player,
++        strings,
++        sounds,
 +        persistence,
 +        false,
 +    );
@@ -2496,10 +2503,10 @@ index 767bf41..bd8501f 100644
  pub(crate) struct CategoryNavigation {
      candidates: Vec<u64>,
 diff --git a/src/app/input/state.rs b/src/app/input/state.rs
-index 9d7d1f8..791eb3a 100644
+index 8c8bf285..1cef1320 100644
 --- a/src/app/input/state.rs
 +++ b/src/app/input/state.rs
-@@ -325,6 +325,8 @@ pub(crate) struct MatchInputState {
+@@ -329,6 +329,8 @@ pub(crate) struct MatchInputState {
      pub(crate) selection_voice_enabled: bool,
      /// Pending order mode for the next right-click command.
      pub(crate) queued_order_mode: crate::app::types::OrderMode,
@@ -2508,7 +2515,7 @@ index 9d7d1f8..791eb3a 100644
      /// Slot and wall-clock instant of the last plain control-group recall, for
      /// the 800 ms double-tap that centres the camera. Wall clock, never sim
      /// state: the original stamps `timeGetTime()` here and only a recall writes
-@@ -704,6 +706,7 @@ impl MatchInputState {
+@@ -708,6 +710,7 @@ impl MatchInputState {
              selection_committed: None,
              selection_voice_enabled: true,
              queued_order_mode: crate::app::types::OrderMode::Move,
@@ -2516,7 +2523,7 @@ index 9d7d1f8..791eb3a 100644
              last_control_group_press: None,
              last_selection_click: None,
              build_repeat: Default::default(),
-@@ -1114,6 +1117,7 @@ impl MatchInputState {
+@@ -1120,6 +1123,7 @@ impl MatchInputState {
          // A command-latch clear does not end the local planning mode. Keep
          // its physical release owner so an input lock cannot strand paths.
          self.queued_order_mode = crate::app::types::OrderMode::Move;
@@ -2525,10 +2532,10 @@ index 9d7d1f8..791eb3a 100644
      }
  
 diff --git a/src/app/lan_service.rs b/src/app/lan_service.rs
-index deb53d8..27b2abc 100644
+index 3c0fe505..0cb1d144 100644
 --- a/src/app/lan_service.rs
 +++ b/src/app/lan_service.rs
-@@ -148,6 +148,15 @@ struct KeptOut {
+@@ -149,6 +149,15 @@ struct KeptOut {
      until: u32,
  }
  
@@ -2544,7 +2551,7 @@ index deb53d8..27b2abc 100644
  pub(crate) struct LanService {
      setup_generation: u64,
      setup_scope: Option<SessionScope>,
-@@ -188,6 +197,10 @@ pub(crate) struct LanService {
+@@ -189,6 +198,10 @@ pub(crate) struct LanService {
      deferred_setup: std::collections::VecDeque<super::shell_network_setup::NetworkSetupRequest>,
      /// VERA-only: who the host kicked and may not rejoin yet.
      kept_out: Vec<KeptOut>,
@@ -2555,7 +2562,7 @@ index deb53d8..27b2abc 100644
      /// A direct spawn launch (docs/spawn.md): the launcher admitted the
      /// roster and the map, so discovery, join/confirm and map transfer never
      /// run; scope, nonces and endpoints come from [`DirectAdmission`].
-@@ -199,10 +212,22 @@ impl LanService {
+@@ -200,10 +213,22 @@ impl LanService {
          // IPv4 adaptation: limited broadcast on the OS-selected interface.
          // Explicit interface/target selection remains a separate transport
          // option; never reinterpret retail IPX DestNet/NetCard as IPv4 values.
@@ -2582,7 +2589,7 @@ index deb53d8..27b2abc 100644
      }
  
      /// The same physical service with explicit interfaces for two independent
-@@ -252,6 +277,8 @@ impl LanService {
+@@ -253,6 +278,8 @@ impl LanService {
              force_query: false,
              deferred_setup: Default::default(),
              kept_out: Vec::new(),
@@ -2591,7 +2598,7 @@ index deb53d8..27b2abc 100644
              preadmitted: false,
              setup_generation: 0,
              setup_scope: None,
-@@ -268,6 +295,27 @@ impl LanService {
+@@ -269,6 +296,27 @@ impl LanService {
          }
      }
  
@@ -2619,7 +2626,7 @@ index deb53d8..27b2abc 100644
      fn send(&mut self, payload: &[u8], destination: GlobalDestination, reliable: bool) -> bool {
          self.transport.as_mut().is_some_and(|transport| {
              transport.global_mut().send(
-@@ -1130,6 +1178,7 @@ impl LanService {
+@@ -1131,6 +1179,7 @@ impl LanService {
          self.pending_setup.clear();
          // A kick keeps a player out of that room only, as online.
          self.kept_out.clear();
@@ -2627,7 +2634,7 @@ index deb53d8..27b2abc 100644
          self.setup_reassembly = Default::default();
          self.force_query = false;
          self.force_presence = true;
-@@ -1199,6 +1248,15 @@ struct DueBroadcasts {
+@@ -1200,6 +1249,15 @@ struct DueBroadcasts {
      presence: bool,
  }
  
@@ -2643,7 +2650,7 @@ index deb53d8..27b2abc 100644
  pub(crate) fn leave_setup(match_state: &mut crate::app::match_runtime::state::MatchState) {
      if let Some(service) = match_state.lan_service.as_mut() {
          service.clear_setup();
-@@ -2300,16 +2358,25 @@ fn receive(state: &mut AppState, incoming: GlobalMessage, now: u32) -> anyhow::R
+@@ -2387,16 +2445,25 @@ fn receive(state: &mut AppState, incoming: GlobalMessage, now: u32) -> anyhow::R
          LanPayload::Advertisement { flags } => {
              let local = local_name(&state.frontend, &state.match_state.session);
              let name = message.name();
@@ -2669,44 +2676,54 @@ index deb53d8..27b2abc 100644
 +            if direct_ready.is_some() {
 +                service.pending_direct_join = None;
 +            }
+             let mut sounds = UiSounds::default();
              project_games(
                  &state.renderer,
-                 &mut state.frontend,
-@@ -2317,6 +2384,20 @@ fn receive(state: &mut AppState, incoming: GlobalMessage, now: u32) -> anyhow::R
-                 &state.process_assets,
+@@ -2413,6 +2480,29 @@ fn receive(state: &mut AppState, incoming: GlobalMessage, now: u32) -> anyhow::R
                  &mut state.audio.sfx_player,
+                 sounds,
              );
 +            if let Some((game_id, open, observe)) = direct_ready {
++                let mut direct_sounds = UiSounds::default();
 +                super::shell_lan::service_event(
 +                    &state.renderer,
 +                    &mut state.frontend,
 +                    &mut state.match_state,
 +                    &state.process_assets,
-+                    &mut state.audio.sfx_player,
++                    &state.strings,
++                    &mut direct_sounds,
 +                    super::shell_lan::LanServiceEvent::DirectHostReady {
 +                        game_id,
 +                        open,
 +                        observe,
 +                    },
 +                );
++                play_ui_sounds(
++                    &state.frontend,
++                    &state.match_state,
++                    &state.process_assets,
++                    &mut state.audio.sfx_player,
++                    direct_sounds,
++                );
 +            }
          }
          LanPayload::Discovery => {
              if state.match_state.session.host()
 diff --git a/src/app/lan_service/lobby.rs b/src/app/lan_service/lobby.rs
-index 06a043a..2f8056c 100644
+index f3612b41..3fa88838 100644
 --- a/src/app/lan_service/lobby.rs
 +++ b/src/app/lan_service/lobby.rs
-@@ -135,6 +135,71 @@ pub(super) fn drain_requests(
-     if players_changed {
-         project_players(renderer, frontend, match_state, process_assets, sfx_player);
+@@ -154,6 +154,74 @@ pub(super) fn drain_requests(
+             sounds,
+         );
      }
 +    poll_pending_direct_join(
 +        renderer,
 +        frontend,
 +        match_state,
 +        process_assets,
-+        sfx_player,
++        strings,
++        sounds,
 +        now,
 +    );
 +}
@@ -2719,7 +2736,8 @@ index 06a043a..2f8056c 100644
 +    frontend: &mut FrontendState,
 +    match_state: &mut MatchState,
 +    process_assets: &ProcessAssets,
-+    sfx_player: &mut Option<SfxPlayer>,
++    strings: &Strings,
++    sounds: &mut UiSounds,
 +    now: u32,
 +) {
 +    let name = local_name(frontend, &match_state.session);
@@ -2755,7 +2773,8 @@ index 06a043a..2f8056c 100644
 +                frontend,
 +                match_state,
 +                process_assets,
-+                sfx_player,
++                strings,
++                sounds,
 +                key,
 +            );
 +        }
@@ -2769,7 +2788,7 @@ index 06a043a..2f8056c 100644
  }
  
  fn lobby_request(
-@@ -195,6 +260,7 @@ fn lobby_request(
+@@ -222,6 +290,7 @@ fn lobby_request(
                  .lan_service
                  .as_mut()
                  .ok_or_else(super::closed_visit)?;
@@ -2777,7 +2796,7 @@ index 06a043a..2f8056c 100644
              if service.queue_setup(std::iter::once((join.as_bytes().to_vec(), direct(peer))))? {
                  service.pending_host = Some(peer);
                  service.join_nonce = Some(nonce);
-@@ -209,6 +275,7 @@ fn lobby_request(
+@@ -236,6 +305,7 @@ fn lobby_request(
                  .lan_service
                  .as_mut()
                  .ok_or_else(super::closed_visit)?;
@@ -2785,7 +2804,7 @@ index 06a043a..2f8056c 100644
              if service.pending_host.is_some() {
                  service.begin_departure(
                      &match_state.session,
-@@ -241,6 +308,78 @@ fn lobby_request(
+@@ -269,6 +339,80 @@ fn lobby_request(
                  false,
              );
          }
@@ -2808,7 +2827,8 @@ index 06a043a..2f8056c 100644
 +                            frontend,
 +                            match_state,
 +                            process_assets,
-+                            sfx_player,
++                            strings,
++                            sounds,
 +                            key,
 +                        );
 +                        return Ok(());
@@ -2829,7 +2849,8 @@ index 06a043a..2f8056c 100644
 +                    frontend,
 +                    match_state,
 +                    process_assets,
-+                    sfx_player,
++                    strings,
++                    sounds,
 +                    super::shell_lan::LanServiceEvent::DirectHostReady {
 +                        game_id,
 +                        open,
@@ -2865,10 +2886,10 @@ index 06a043a..2f8056c 100644
      Ok(())
  }
 diff --git a/src/app/lan_service/options.rs b/src/app/lan_service/options.rs
-index 57e9af9..5f2fd24 100644
+index bdc8a7ad..ac537ccb 100644
 --- a/src/app/lan_service/options.rs
 +++ b/src/app/lan_service/options.rs
-@@ -104,6 +104,10 @@ pub(super) fn publish_options(state: &mut AppState) -> Result<bool> {
+@@ -98,6 +98,10 @@ pub(super) fn publish_options(state: &mut AppState) -> Result<bool> {
                  name: human.name.clone(),
                  endpoint,
                  identity: service.peer_admissions.get(&endpoint)?.identity,
@@ -2879,7 +2900,7 @@ index 57e9af9..5f2fd24 100644
              })
          })
          .collect();
-@@ -237,6 +241,9 @@ struct HostRoom {
+@@ -232,6 +236,9 @@ struct HostRoom {
      humans: Vec<HumanChoices>,
      /// Every row's AI words, active and inactive ([`NetworkAiOptions`]).
      ai: [NetworkAiOptions; NETWORK_PLAYER_SLOT_COUNT],
@@ -2889,7 +2910,7 @@ index 57e9af9..5f2fd24 100644
  }
  
  // Project the shared stock options schema onto the LAN body. The envelope
-@@ -303,6 +310,8 @@ struct ExtendedAdmission {
+@@ -298,6 +305,8 @@ struct ExtendedAdmission {
      name: String,
      endpoint: SocketAddrV4,
      identity: super::PeerAdmission,
@@ -2898,7 +2919,7 @@ index 57e9af9..5f2fd24 100644
  }
  
  /// The host's last admitted room, kept for a player whose Type3 comes after
-@@ -557,9 +566,23 @@ fn accepts_guest_setup(session: &MatchSession, setup_dialog: bool) -> bool {
+@@ -554,9 +563,23 @@ fn accepts_guest_setup(session: &MatchSession, setup_dialog: bool) -> bool {
  fn receive_host_options(
      state: &mut AppState,
      scope: crate::net::lan_messages::SessionScope,
@@ -2923,7 +2944,7 @@ index 57e9af9..5f2fd24 100644
      let (host_setup, departed) = admit_host_room(
          state
              .match_state
-@@ -595,15 +618,16 @@ fn receive_host_options(
+@@ -592,15 +615,16 @@ fn receive_host_options(
              super::maps::clear_campaign_transfer(&mut state.frontend, &mut state.match_state)
          }
      }
@@ -2943,7 +2964,7 @@ index 57e9af9..5f2fd24 100644
      Ok(())
  }
  
-@@ -790,6 +814,7 @@ fn projected_room(session: &MatchSession, cooperative_difficulty: i32) -> Result
+@@ -787,6 +811,7 @@ fn projected_room(session: &MatchSession, cooperative_difficulty: i32) -> Result
                  .network_ai_options(row as u8)
                  .expect("thirty setup rows")
          }),
@@ -2951,7 +2972,7 @@ index 57e9af9..5f2fd24 100644
      })
  }
  
-@@ -860,6 +885,14 @@ fn host_options(
+@@ -857,6 +882,14 @@ fn host_options(
      }
      launch.ai_player_count = opponents.len() as i32;
      launch.opponents = opponents;
@@ -2967,10 +2988,10 @@ index 57e9af9..5f2fd24 100644
          session
              .network_vacancy(row as u8)
 diff --git a/src/app/lan_service/setup_room.rs b/src/app/lan_service/setup_room.rs
-index 2892500..bf6b815 100644
+index 569448d0..b6ef01d5 100644
 --- a/src/app/lan_service/setup_room.rs
 +++ b/src/app/lan_service/setup_room.rs
-@@ -113,6 +113,26 @@ pub(super) fn announce(
+@@ -114,6 +114,26 @@ pub(super) fn announce(
              && let Ok(message) = LanMessage::named(LanNamedMessage::GameQuery, &game_name)
          {
              send(match_state, &message, broadcast, false);
@@ -2999,10 +3020,10 @@ index 2892500..bf6b815 100644
      if presence && lease_active {
 diff --git a/src/app/llm_bridge.rs b/src/app/llm_bridge.rs
 new file mode 100644
-index 0000000..b17396b
+index 00000000..60862707
 --- /dev/null
 +++ b/src/app/llm_bridge.rs
-@@ -0,0 +1,1965 @@
+@@ -0,0 +1,1973 @@
 +//! CNC_V2.5 local HTTP/JSON AI Bridge (`127.0.0.1:27250`).
 +//!
 +//! Exposes a zero-overhead, Fog-of-War-enforced observation and action API so
@@ -3788,18 +3809,26 @@ index 0000000..b17396b
 +        let rgb = owner.map_or([1.0; 3], |owner| {
 +            crate::app::input::messages::player_line_rgb(&state.frontend, &state.match_state, owner)
 +        });
++        let mut sounds = crate::app::ui_sound::UiSounds::default();
 +        crate::app::input::messages::post_chat_line(
 +            &state.platform,
 +            &state.renderer,
 +            &state.diag,
 +            &state.frontend,
 +            &mut state.match_state,
-+            &state.process_assets,
-+            &mut state.audio.sfx_player,
++            &state.strings,
++            &mut sounds,
 +            &state.persistence,
 +            &tag,
 +            &text,
 +            rgb,
++        );
++        crate::app::ui_sound::play_ui_sounds(
++            &state.frontend,
++            &state.match_state,
++            &state.process_assets,
++            &mut state.audio.sfx_player,
++            sounds,
 +        );
 +    }
 +    push_chat(ChatEntry {
@@ -4969,7 +4998,7 @@ index 0000000..b17396b
 +        .is_some_and(|e| e.is_alive() && !e.in_limbo() && e.owner() == owner)
 +}
 diff --git a/src/app/match_runtime/session.rs b/src/app/match_runtime/session.rs
-index 61122e5..ea3e3f8 100644
+index 8db2fff5..ffdf0c3e 100644
 --- a/src/app/match_runtime/session.rs
 +++ b/src/app/match_runtime/session.rs
 @@ -183,6 +183,7 @@ pub(crate) enum NetworkRowKind {
@@ -4981,7 +5010,7 @@ index 61122e5..ea3e3f8 100644
  
  /// What a peer's `R` changed on the host (`0x007A8260`): the rows, which
 diff --git a/src/app/match_runtime/session/setup_rows.rs b/src/app/match_runtime/session/setup_rows.rs
-index 0d3f6ca..570fb1d 100644
+index 0d3f6ca4..570fb1dc 100644
 --- a/src/app/match_runtime/session/setup_rows.rs
 +++ b/src/app/match_runtime/session/setup_rows.rs
 @@ -261,6 +261,16 @@ impl MatchSession {
@@ -5076,10 +5105,10 @@ index 0d3f6ca..570fb1d 100644
              if kind == NetworkRowKind::OpenObserver {
                  inactive_choices[index] = native_network_row_defaults(&launch.mode, false);
 diff --git a/src/app/match_runtime/sim_tick.rs b/src/app/match_runtime/sim_tick.rs
-index 7f9ecbe..02459fe 100644
+index ca45a0ed..3a22b7f1 100644
 --- a/src/app/match_runtime/sim_tick.rs
 +++ b/src/app/match_runtime/sim_tick.rs
-@@ -2372,6 +2372,9 @@ fn advance_one_simulation_frame(
+@@ -2421,6 +2421,9 @@ fn advance_one_simulation_frame(
      // only admits queued requests; positional redrive/EVA service remain at
      // their existing owners, and voices wait for actual Techno-head markers.
      if !resuming {
@@ -5090,10 +5119,10 @@ index 7f9ecbe..02459fe 100644
              &state.platform,
              &state.renderer,
 diff --git a/src/app/mod.rs b/src/app/mod.rs
-index c988ad1..823dc9a 100644
+index 03243712..dd8bcdeb 100644
 --- a/src/app/mod.rs
 +++ b/src/app/mod.rs
-@@ -89,6 +89,9 @@ pub use input::android_mouse;
+@@ -95,6 +95,9 @@ pub use input::android_mouse;
  #[cfg(target_os = "android")]
  pub use input::android_stylus;
  pub(crate) mod lan_service;
@@ -5104,7 +5133,7 @@ index c988ad1..823dc9a 100644
  #[cfg(target_os = "macos")]
  mod mac_title_bar;
 diff --git a/src/app/mods.rs b/src/app/mods.rs
-index 552d82c..1818b15 100644
+index 1c62387a..30657e6d 100644
 --- a/src/app/mods.rs
 +++ b/src/app/mods.rs
 @@ -13,7 +13,7 @@
@@ -5116,7 +5145,7 @@ index 552d82c..1818b15 100644
  //! then starts again (`app::restart`). The pre-match check compares a mod's files
  //! (`app::mod_files`), so players start a match only with the same ones.
  //!
-@@ -59,6 +59,8 @@ const MENU_SETTLE: Duration = Duration::from_secs(2);
+@@ -60,6 +60,8 @@ const MENU_SETTLE: Duration = Duration::from_secs(2);
  pub enum ModSwitch {
      /// `--mod <folder>`.
      Use(String),
@@ -5125,7 +5154,7 @@ index 552d82c..1818b15 100644
      /// A map picture reads the mod files its parent already prepared.
      Picture { folder: String, prepared: PathBuf },
      /// `--no-mod`: the original game.
-@@ -72,6 +74,14 @@ impl ModSwitch {
+@@ -73,6 +75,14 @@ impl ModSwitch {
              Self::Use(folder) | Self::Picture { folder, .. } => {
                  vec![USE_SWITCH.into(), folder.into()]
              }
@@ -5140,7 +5169,7 @@ index 552d82c..1818b15 100644
              Self::NoMod => vec![NO_MOD_SWITCH.into()],
          }
      }
-@@ -125,43 +135,58 @@ pub fn launch_entry_switch(entry: &str) -> Option<ModSwitch> {
+@@ -126,43 +136,58 @@ pub fn launch_entry_switch(entry: &str) -> Option<ModSwitch> {
      (!folder.is_empty()).then(|| ModSwitch::Use(folder.to_owned()))
  }
  
@@ -5215,7 +5244,7 @@ index 552d82c..1818b15 100644
      pub(crate) title: String,
      definition: ModDefinition,
  }
-@@ -183,9 +208,10 @@ pub(crate) struct Mods {
+@@ -184,9 +209,10 @@ pub(crate) struct Mods {
      record: Option<StartRecord>,
      /// When [`poll`] first saw the main menu at rest, this time it is.
      menu_rest_since: Option<Instant>,
@@ -5229,7 +5258,7 @@ index 552d82c..1818b15 100644
      /// The Mods page's rows while it is open (`App::open_mods_page`): what
      /// `Mods` held when it opened. Its list holds the row picked.
      pub(crate) page: Option<Vec<Listed>>,
-@@ -211,6 +237,20 @@ impl Mods {
+@@ -212,6 +238,20 @@ impl Mods {
          self.active.as_ref().map(|active| active.dir.path())
      }
  
@@ -5250,7 +5279,7 @@ index 552d82c..1818b15 100644
      /// Apply only the mod this launch actually accepted, after crash fallback.
      /// A refused requirement leaves the original available from the menu.
      pub(crate) fn select_resources(
-@@ -242,15 +282,16 @@ impl Mods {
+@@ -243,15 +283,16 @@ impl Mods {
          self.active.as_ref().map(|active| active.title.as_str())
      }
  
@@ -5274,7 +5303,7 @@ index 552d82c..1818b15 100644
      }
  
      /// What the main menu says of the retired VERARULES.INI once it is at
-@@ -266,25 +307,140 @@ impl Mods {
+@@ -267,25 +308,140 @@ impl Mods {
          self.notice.as_deref()
      }
  
@@ -5368,8 +5397,9 @@ index 552d82c..1818b15 100644
 +        };
 +        let target = pos as isize + delta;
 +        target >= 0 && (target as usize) < self.staged.len()
-+    }
-+
+     }
+ 
+-    /// Whether `row` is what config.toml asks the next start for.
 +    /// Move the selected enabled mod up (`delta = -1`) or down (`delta = 1`) in load order.
 +    pub(crate) fn move_staged(&mut self, selected: Option<usize>, delta: isize) -> bool {
 +        if !self.can_move_staged(selected, delta) {
@@ -5402,9 +5432,8 @@ index 552d82c..1818b15 100644
 +    pub(crate) fn stack_has_changes(&self) -> bool {
 +        !Self::stacks_equal(&self.staged, self.active_folders())
 +            || !Self::stacks_equal(&self.staged, &self.kept)
-     }
- 
--    /// Whether `row` is what config.toml asks the next start for.
++    }
++
 +    /// Whether `row` is what config.toml asks the next start for (legacy single-mod helper).
      fn kept_is(&self, row: &Listed) -> bool {
 -        match (row.folder.as_deref(), self.kept.as_deref()) {
@@ -5426,7 +5455,7 @@ index 552d82c..1818b15 100644
      pub(crate) fn switch_to(&self, selected: Option<usize>) -> Option<&Listed> {
          let row = self.page.as_ref()?.get(selected?)?;
          let settled = self.in_use(row) && self.kept_is(row);
-@@ -349,77 +505,150 @@ fn find_folder(mods_dir: &Path, name: &str) -> Option<(String, PathBuf)> {
+@@ -350,77 +506,150 @@ fn find_folder(mods_dir: &Path, name: &str) -> Option<(String, PathBuf)> {
  /// is kept either.
  const HAS_FOLDER: bool = !cfg!(all(target_arch = "wasm32", target_os = "unknown"));
  
@@ -5621,7 +5650,7 @@ index 552d82c..1818b15 100644
  }
  
  /// One resource decision for startup, the probe and map generation.
-@@ -573,39 +802,52 @@ pub(crate) fn left_by_a_system(name: &str) -> bool {
+@@ -574,39 +803,52 @@ pub(crate) fn left_by_a_system(name: &str) -> bool {
  }
  
  impl Mods {
@@ -5687,7 +5716,7 @@ index 552d82c..1818b15 100644
          Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
              let ra2_dir = paths.ra2_dir.to_str().ok_or_else(|| {
                  std::io::Error::other("the game folder's path is not Unicode text")
-@@ -614,11 +856,8 @@ fn write_choice(config: &Path, paths: &PathsConfig, folder: Option<&str>) -> std
+@@ -615,11 +857,8 @@ fn write_choice(config: &Path, paths: &PathsConfig, folder: Option<&str>) -> std
          }
          Err(error) => return Err(error),
      };
@@ -5701,7 +5730,7 @@ index 552d82c..1818b15 100644
  }
  
  /// A run's hold on `mod-start.txt`: the file names the mod being started and
-@@ -689,20 +928,21 @@ fn claim(path: &Path, folder: &str) -> std::io::Result<Claim> {
+@@ -690,20 +929,21 @@ fn claim(path: &Path, folder: &str) -> std::io::Result<Claim> {
  /// only when a switch names one.
  pub(crate) fn begin(paths: &PathsConfig, switch: Option<&ModSwitch>, hidden: bool) -> Mods {
      let mut mods = Mods {
@@ -5727,29 +5756,8 @@ index 552d82c..1818b15 100644
          Ok(active) => active,
          Err(notice) => {
              mods.notice = Some(notice);
-@@ -1170,13 +1410,13 @@ mod tests {
-         write_choice(&config, &paths, None).unwrap();
-         assert_eq!(load().mod_name(), None);
-         assert_eq!(load().ra2_dir, paths.ra2_dir);
--        assert_eq!(
--            std::fs::read_to_string(&config)
--                .unwrap()
--                .matches("mod =")
--                .count(),
--            1
--        );
-+        let raw_cfg = std::fs::read_to_string(&config).unwrap();
-+        assert_eq!(raw_cfg.matches("mods =").count(), 1);
-+        assert_eq!(raw_cfg.matches("mod =").count(), 0);
-+
-+        // Multi-mod stack round-trip keeps exact order.
-+        write_choices(&config, &paths, &["CNC_HD".into(), "Mod_BakuPact".into()]).unwrap();
-+        assert_eq!(load().mod_names(), &["CNC_HD", "Mod_BakuPact"]);
- 
-         // A game run from its game folder has no config.toml: the new one
-         // names that folder, so the next start still finds the game.
 diff --git a/src/app/persistence/keyboard.rs b/src/app/persistence/keyboard.rs
-index a2e9900..fd9f024 100644
+index a2e99003..fd9f0244 100644
 --- a/src/app/persistence/keyboard.rs
 +++ b/src/app/persistence/keyboard.rs
 @@ -14,13 +14,21 @@ fn read(root: &Path) -> Option<Vec<u8>> {
@@ -5787,10 +5795,10 @@ index a2e9900..fd9f024 100644
      // options sharing VERA.INI survive; a failed save retains current bindings.
      if let Err(error) = save(root, &defaults) {
 diff --git a/src/app/persistence/options_profile.rs b/src/app/persistence/options_profile.rs
-index ac880e2..beccec7 100644
+index 57d53918..e8c7217f 100644
 --- a/src/app/persistence/options_profile.rs
 +++ b/src/app/persistence/options_profile.rs
-@@ -347,6 +347,9 @@ pub(crate) struct RetailOptionsProfile {
+@@ -357,6 +357,9 @@ pub(crate) struct RetailOptionsProfile {
      /// (Page Up) set it. Client presentation only: the frame reads it live,
      /// and the simulation never sees it.
      pub(crate) hd_art_on: bool,
@@ -5800,7 +5808,7 @@ index ac880e2..beccec7 100644
      /// `[VERA] TranslateChat=` and `TranslateMatches=`: the language other
      /// players' online chat is translated into (off by default) and whether
      /// a match's chat is too (on by default). Only the online lobby's Options
-@@ -479,7 +482,7 @@ impl Default for RetailOptionsProfile {
+@@ -489,7 +492,7 @@ impl Default for RetailOptionsProfile {
              show_string_keys: false,
              mouse_wheel_zoom: false,
              touch_controls: true,
@@ -5809,7 +5817,7 @@ index ac880e2..beccec7 100644
              lock_cursor: false,
              vera_icon: false,
              graphics_api: GraphicsApi::Auto,
-@@ -514,6 +517,7 @@ impl Default for RetailOptionsProfile {
+@@ -526,6 +529,7 @@ impl Default for RetailOptionsProfile {
              npatch: crate::util::npatch_launch::NpatchSetting::Auto,
              color_vision: crate::ui::main_menu_dialogs::options::ColorVisionMode::Off,
              hd_art_on: false,
@@ -5817,16 +5825,16 @@ index ac880e2..beccec7 100644
              chat_translation: Default::default(),
              language: None,
              skipped_update: String::new(),
-@@ -543,7 +547,7 @@ pub(crate) struct FormattedProfileSections {
+@@ -555,7 +559,7 @@ pub(crate) struct FormattedProfileSections {
      pub(crate) audio: [(&'static str, String); 7],
      pub(crate) network: [(&'static str, String); 4],
      /// VERA's own section, written after the native ones.
--    pub(crate) vera: [(&'static str, String); 55],
-+    pub(crate) vera: [(&'static str, String); 56],
+-    pub(crate) vera: [(&'static str, String); 57],
++    pub(crate) vera: [(&'static str, String); 58],
  }
  
  impl RetailOptionsLoad {
-@@ -868,6 +872,9 @@ impl RetailOptionsProfile {
+@@ -882,6 +886,9 @@ impl RetailOptionsProfile {
                  );
              // Absent keeps the current value.
              self.hd_art_on = vera.read_bool("HdArt", self.hd_art_on);
@@ -5836,7 +5844,7 @@ index ac880e2..beccec7 100644
              // `off`, or a tag this build does not offer, is off.
              if let Some(value) = vera.read_name("TranslateChat", 16) {
                  self.chat_translation.language =
-@@ -1112,6 +1119,7 @@ impl RetailOptionsProfile {
+@@ -1134,6 +1141,7 @@ impl RetailOptionsProfile {
                  ),
                  ("ColorVisionMode", self.color_vision.ini_value().to_string()),
                  ("HdArt", format_bool(self.hd_art_on).to_string()),
@@ -5844,7 +5852,7 @@ index ac880e2..beccec7 100644
              ],
          }
      }
-@@ -2306,10 +2314,11 @@ ScoreVolume=0.3\nIsScoreShuffle=yes\nSoundLatency=4\nInGameMusic=no\n[VERA]\nZoo
+@@ -1973,10 +1981,11 @@ ScoreVolume=0.3\nIsScoreShuffle=yes\nSoundLatency=4\nInGameMusic=no\n[VERA]\nZoo
      }
  
      #[test]
@@ -5859,10 +5867,10 @@ index ac880e2..beccec7 100644
                  .right_click_orders
          );
 diff --git a/src/app/shell_lan.rs b/src/app/shell_lan.rs
-index 5fc6b99..de4e597 100644
+index b6004e59..3189f7bb 100644
 --- a/src/app/shell_lan.rs
 +++ b/src/app/shell_lan.rs
-@@ -38,6 +38,11 @@ pub(crate) const ROOM_PLAYERS: u16 = 0x7F20;
+@@ -40,6 +40,11 @@ pub(crate) const ROOM_PLAYERS: u16 = 0x7F20;
  pub(crate) const ROOM_SPECTATORS: u16 = 0x7F21;
  /// The Max players caption beside it.
  pub(crate) const ROOM_PLAYERS_CAPTION: u16 = 0x7F22;
@@ -5874,7 +5882,7 @@ index 5fc6b99..de4e597 100644
  // Native CDTimerClass uses timeGetTime()/16, including the 600-bucket join
  // timer AC0230/AC0238 armed by005DF410. It is independent of simulation ticks.
  const JOIN_TIMEOUT: Duration = Duration::from_millis(600 * 16);
-@@ -92,6 +97,10 @@ pub(crate) enum LanServiceRequest {
+@@ -94,6 +99,10 @@ pub(crate) enum LanServiceRequest {
      CancelJoin {
          game_id: u64,
      },
@@ -5885,7 +5893,7 @@ index 5fc6b99..de4e597 100644
  }
  
  #[derive(Debug, Clone, PartialEq, Eq)]
-@@ -116,6 +125,11 @@ pub(crate) enum LanServiceEvent {
+@@ -118,6 +127,11 @@ pub(crate) enum LanServiceEvent {
      JoinCanceled {
          game_id: u64,
      },
@@ -5897,7 +5905,7 @@ index 5fc6b99..de4e597 100644
  }
  
  #[derive(Debug, Clone)]
-@@ -137,6 +151,9 @@ pub(crate) struct LanShellRuntime {
+@@ -139,6 +153,9 @@ pub(crate) struct LanShellRuntime {
      pub(crate) modal_body: Option<String>,
      /// VERA's Create Game box is up; its widgets hold the room's limits.
      pub(crate) creating: bool,
@@ -5907,7 +5915,7 @@ index 5fc6b99..de4e597 100644
      pending_join: Option<PendingJoin>,
      requests: Vec<LanServiceRequest>,
  }
-@@ -148,6 +165,8 @@ impl LanShellRuntime {
+@@ -150,6 +167,8 @@ impl LanShellRuntime {
              modal: None,
              modal_body: None,
              creating: false,
@@ -5916,7 +5924,7 @@ index 5fc6b99..de4e597 100644
              pending_join: None,
              requests: vec![LanServiceRequest::Refresh],
          }
-@@ -167,7 +186,10 @@ impl LanShellRuntime {
+@@ -169,7 +188,10 @@ impl LanShellRuntime {
          name_error: Option<&'static str>,
          now: Instant,
      ) -> Option<RejoinEnd> {
@@ -5928,7 +5936,7 @@ index 5fc6b99..de4e597 100644
          let game_id = match session.poll_lan_room_rejoin(now, |id| {
              available
                  && self
-@@ -230,6 +252,12 @@ pub(crate) fn create_box_layout(gpu: &GpuContext) -> crate::ui::shell::modal::La
+@@ -232,6 +254,12 @@ pub(crate) fn create_box_layout(gpu: &GpuContext) -> crate::ui::shell::modal::La
      shell_layout::on(gpu, crate::ui::shell::modal::lan_create_game_layout_on)
  }
  
@@ -5941,7 +5949,7 @@ index 5fc6b99..de4e597 100644
  impl App {
      /// MainMenu52E418 and setup-return5DC624/5DC964 construct a fresh BB.
      /// The retained preference owner supplies the edit; admission stays empty.
-@@ -734,7 +762,9 @@ pub(crate) fn dispatch(
+@@ -773,7 +801,9 @@ pub(crate) fn dispatch(
      let name = frontend.multiplayer_shell_runtime.local_participant().name;
      if matches!(
          action,
@@ -5952,7 +5960,7 @@ index 5fc6b99..de4e597 100644
      ) && crate::app::lan_service::unavailable(platform, match_state)
      {
          // Without its sockets the room would be one nobody sees: try them
-@@ -816,6 +846,10 @@ pub(crate) fn dispatch(
+@@ -857,6 +887,10 @@ pub(crate) fn dispatch(
              }
              None
          }
@@ -5963,7 +5971,7 @@ index 5fc6b99..de4e597 100644
          LanLobbyAction::Back => Some(ClientStep::Leave(
              shell_transition::ShellSlideKind::LanLobby,
              Box::new(|state: &mut AppState| {
-@@ -971,6 +1005,58 @@ pub(crate) fn service_event(
+@@ -1023,6 +1057,60 @@ pub(crate) fn service_event(
                  runtime.release_request();
              }
          }
@@ -5981,7 +5989,8 @@ index 5fc6b99..de4e597 100644
 +                    frontend,
 +                    match_state,
 +                    process_assets,
-+                    sfx_player,
++                    strings,
++                    sounds,
 +                    "TXT_GAME_IS_CLOSED",
 +                );
 +                return;
@@ -5994,14 +6003,15 @@ index 5fc6b99..de4e597 100644
 +                return;
 +            }
 +            let name = frontend.multiplayer_shell_runtime.local_participant().name;
-+            let reserved = reserved_names(process_assets);
++            let reserved = reserved_names(strings);
 +            if let Some(key) = join_name_error(&name, &reserved) {
 +                report_error(
 +                    renderer,
 +                    frontend,
 +                    match_state,
 +                    process_assets,
-+                    sfx_player,
++                    strings,
++                    sounds,
 +                    key,
 +                );
 +                return;
@@ -6022,7 +6032,7 @@ index 5fc6b99..de4e597 100644
      }
  }
  
-@@ -1172,6 +1258,121 @@ fn close_create_box(
+@@ -1225,6 +1313,130 @@ fn close_create_box(
      None
  }
  
@@ -6078,8 +6088,14 @@ index 5fc6b99..de4e597 100644
 +    }
 +}
 +
-+fn paste_direct_connect_address(renderer: &RendererState, frontend: &mut FrontendState) {
-+    let text = crate::app::os_clipboard::text()
++fn paste_direct_connect_address(
++    platform: &mut PlatformState,
++    renderer: &RendererState,
++    frontend: &mut FrontendState,
++) {
++    let text = platform
++        .clipboard
++        .text()
 +        .map(|s| s.trim().to_owned())
 +        .unwrap_or_default();
 +    if text.is_empty() {
@@ -6110,12 +6126,14 @@ index 5fc6b99..de4e597 100644
 +            if let Some(runtime) = state.frontend.lan.as_mut() {
 +                runtime.direct_status = crate::i18n::tr("VERA:DirectConnectInvalid");
 +            }
-+            App::play_shell_rules_sound(
++            let mut sounds = UiSounds::default();
++            sounds.push(UiSound::SystemError);
++            play_ui_sounds(
 +                &state.frontend,
 +                &state.match_state,
 +                &state.process_assets,
 +                &mut state.audio.sfx_player,
-+                |rules| rules.general.system_error_sound(),
++                sounds,
 +            );
 +            return;
 +        }
@@ -6129,6 +6147,7 @@ index 5fc6b99..de4e597 100644
 +        &mut state.frontend,
 +        &state.match_state,
 +        &state.process_assets,
++        &state.strings,
 +        LanChatLine {
 +            text: notice.encode_utf16().collect(),
 +            color: u32::MAX,
@@ -6144,7 +6163,7 @@ index 5fc6b99..de4e597 100644
  fn acknowledge(frontend: &mut FrontendState) {
      if let Some(runtime) = frontend.lan.as_mut() {
          runtime.modal = None;
-@@ -1180,9 +1381,9 @@ fn acknowledge(frontend: &mut FrontendState) {
+@@ -1233,9 +1445,9 @@ fn acknowledge(frontend: &mut FrontendState) {
      frontend.shell_controller.pop();
  }
  
@@ -6156,7 +6175,7 @@ index 5fc6b99..de4e597 100644
  }
  
  pub(crate) fn key(state: &mut AppState, event: &KeyEvent) {
-@@ -1211,7 +1412,12 @@ pub(crate) fn ime_chat_rect(
+@@ -1267,7 +1479,12 @@ pub(crate) fn ime_chat_rect(
          .lan
          .as_ref()
          .filter(|runtime| {
@@ -6170,13 +6189,13 @@ index 5fc6b99..de4e597 100644
          })
          .map(|_| {
              let layout = layout(gpu, frontend.wide_menus);
-@@ -1223,6 +1429,39 @@ pub(crate) fn key_press(state: &mut AppState, code: Option<KeyCode>, text: Optio
+@@ -1279,6 +1496,39 @@ pub(crate) fn key_press(state: &mut AppState, code: Option<KeyCode>, text: Optio
      let Some(runtime) = state.frontend.lan.as_mut() else {
          return;
      };
 +    if runtime.direct_connect {
-+        if state.platform.live_modifiers.control_key() && code == Some(KeyCode::KeyV) {
-+            paste_direct_connect_address(&state.renderer, &mut state.frontend);
++        if state.platform.modifiers.live().control_key() && code == Some(KeyCode::KeyV) {
++            paste_direct_connect_address(&mut state.platform, &state.renderer, &mut state.frontend);
 +            return;
 +        }
 +        if matches!(code, Some(KeyCode::Enter | KeyCode::NumpadEnter)) {
@@ -6210,7 +6229,7 @@ index 5fc6b99..de4e597 100644
      // The Create box and the notice take the keys through their buttons.
      if runtime.creating || runtime.modal.is_some() {
          if let Some(key) = code.and_then(|code| crate::ui::shell::controller::gui_key(code, false))
-@@ -1270,6 +1509,7 @@ pub(crate) fn key_press(state: &mut AppState, code: Option<KeyCode>, text: Optio
+@@ -1335,6 +1585,7 @@ pub(crate) fn key_press(state: &mut AppState, code: Option<KeyCode>, text: Optio
  pub(crate) fn sync_gui(renderer: &RendererState, frontend: &mut FrontendState) {
      let layout = layout(&renderer.gpu, frontend.wide_menus);
      let create = create_box_layout(&renderer.gpu);
@@ -6218,7 +6237,7 @@ index 5fc6b99..de4e597 100644
      let (width, height) = (
          renderer.render_width(&frontend.screen) as i32,
          renderer.render_height(&frontend.screen) as i32,
-@@ -1336,22 +1576,39 @@ pub(crate) fn sync_gui(renderer: &RendererState, frontend: &mut FrontendState) {
+@@ -1401,22 +1652,39 @@ pub(crate) fn sync_gui(renderer: &RendererState, frontend: &mut FrontendState) {
          }
      }
      if let Some(boxed) = boxed {
@@ -6273,7 +6292,7 @@ index 5fc6b99..de4e597 100644
      }
  }
  
-@@ -1458,8 +1715,22 @@ fn handle_events(state: &mut AppState) {
+@@ -1529,8 +1797,26 @@ fn handle_events(state: &mut AppState) {
          .lan
          .as_ref()
          .is_some_and(|runtime| runtime.creating);
@@ -6285,7 +6304,11 @@ index 5fc6b99..de4e597 100644
      for event in events {
          match event {
 +            PageEvent::Activated(DIRECT_PASTE) if direct_connect => {
-+                paste_direct_connect_address(&state.renderer, &mut state.frontend);
++                paste_direct_connect_address(
++                    &mut state.platform,
++                    &state.renderer,
++                    &mut state.frontend,
++                );
 +            }
 +            PageEvent::Activated(OK) if direct_connect => {
 +                submit_direct_connect_box(state);
@@ -6297,23 +6320,23 @@ index 5fc6b99..de4e597 100644
                  let step = close_create_box(
                      &state.renderer,
 diff --git a/src/app/shell_mod_import.rs b/src/app/shell_mod_import.rs
-index ab775eb..b6641e3 100644
+index e5fd5106..c06042e0 100644
 --- a/src/app/shell_mod_import.rs
 +++ b/src/app/shell_mod_import.rs
-@@ -1140,7 +1140,7 @@ impl App {
-                 process_assets,
+@@ -1157,7 +1157,7 @@ impl App {
                  audio,
                  persistence,
+                 exit,
 -                Some(folder),
 +                vec![folder],
                  true,
              );
              return;
 diff --git a/src/app/shell_mods.rs b/src/app/shell_mods.rs
-index 36fbe43..cbf41d0 100644
+index b3406942..64b45e40 100644
 --- a/src/app/shell_mods.rs
 +++ b/src/app/shell_mods.rs
-@@ -50,6 +50,7 @@ impl App {
+@@ -52,6 +52,7 @@ impl App {
      ) {
          Self::destroy_current_shell_dialog(frontend);
          frontend.mods.page = Some(Self::installed_mods(game_config));
@@ -6321,7 +6344,7 @@ index 36fbe43..cbf41d0 100644
          Self::show_shell_page(frontend, ShellRoute::Mods, mods_shell::DIALOG);
          Self::mods_sync(gpu, frontend);
      }
-@@ -188,6 +189,15 @@ impl App {
+@@ -190,6 +191,15 @@ impl App {
              mods.name_dialog.is_some(),
          );
          let enabled = [
@@ -6337,7 +6360,7 @@ index 36fbe43..cbf41d0 100644
              (mods_shell::USE, mods.switch_to(selected).is_some()),
              (mods_shell::CHECK, mods.picked_is_mod(selected)),
              #[cfg(target_os = "android")]
-@@ -231,6 +241,21 @@ impl App {
+@@ -241,6 +251,21 @@ impl App {
                  if state.frontend.mods.name_dialog.is_some()
                      && id != mods_shell::NAME_OK
                      && id != mods_shell::NAME_CLOSE => {}
@@ -6359,8 +6382,8 @@ index 36fbe43..cbf41d0 100644
              Some(mods_shell::USE) => Self::use_picked_mod(
                  &state.platform,
                  &state.renderer,
-@@ -1406,29 +1431,64 @@ impl App {
-         process_assets: &ProcessAssets,
+@@ -1450,30 +1475,65 @@ impl App {
+         strings: &Strings,
          options_profile: &RetailOptionsProfile,
      ) {
 -        let selected = Self::mods_selected(&frontend.shell_controller);
@@ -6397,6 +6420,7 @@ index 36fbe43..cbf41d0 100644
                  renderer,
                  frontend,
                  process_assets,
+                 strings,
                  options_profile,
 -                folder.as_deref(),
 +                &target_stack,
@@ -6436,7 +6460,7 @@ index 36fbe43..cbf41d0 100644
          Self::open_mods_box(
              &platform.window,
              renderer,
-@@ -1442,9 +1502,7 @@ impl App {
+@@ -1487,9 +1547,7 @@ impl App {
          );
      }
  
@@ -6447,8 +6471,8 @@ index 36fbe43..cbf41d0 100644
      fn keep_mod_choice(
          platform: &PlatformState,
          renderer: &RendererState,
-@@ -1452,9 +1510,28 @@ impl App {
-         process_assets: &ProcessAssets,
+@@ -1498,9 +1556,30 @@ impl App {
+         strings: &Strings,
          options_profile: &RetailOptionsProfile,
          folder: Option<&str>,
 +    ) -> bool {
@@ -6458,6 +6482,7 @@ index 36fbe43..cbf41d0 100644
 +            renderer,
 +            frontend,
 +            process_assets,
++            strings,
 +            options_profile,
 +            &folders,
 +        )
@@ -6468,19 +6493,20 @@ index 36fbe43..cbf41d0 100644
 +        renderer: &RendererState,
 +        frontend: &mut FrontendState,
 +        process_assets: &ProcessAssets,
++        strings: &Strings,
 +        options_profile: &RetailOptionsProfile,
 +        folders: &[String],
      ) -> bool {
-         let kept = match platform.game_config.as_ref() {
+         let kept = match platform.game_config() {
 -            Some(config) => frontend.mods.keep_choice(&config.paths, folder),
 +            Some(config) => frontend.mods.keep_choices(&config.paths, folders),
              None => Err(std::io::Error::other("no config was read")),
          };
          let Err(error) = kept else {
-@@ -1487,21 +1564,21 @@ impl App {
-         process_assets: &ProcessAssets,
+@@ -1536,22 +1615,22 @@ impl App {
          audio: &mut AppAudioRuntime,
          persistence: &PersistenceState,
+         exit: &mut crate::app::process_exit::ProcessExit,
 -        folder: Option<String>,
 +        folders: Vec<String>,
          restart: bool,
@@ -6494,20 +6520,21 @@ index 36fbe43..cbf41d0 100644
              renderer,
              frontend,
              process_assets,
+             strings,
              &persistence.options_profile,
 -            folder.as_deref(),
 +            &folders,
          ) {
 -            log::info!("Mods: restarting to use {folder:?}");
 +            log::info!("Mods: restarting to use {folders:?}");
-             crate::app::restart::ask();
+             exit.ask_restart(crate::app::restart::Restart::Mod);
              // As Exit Game leaves: from the empty backdrop, the page gone.
              Self::close_mods_page(frontend);
 diff --git a/src/app/shell_network_setup.rs b/src/app/shell_network_setup.rs
-index 85b2aff..c804222 100644
+index 7d808276..8bd286da 100644
 --- a/src/app/shell_network_setup.rs
 +++ b/src/app/shell_network_setup.rs
-@@ -714,6 +714,40 @@ fn room_notice(
+@@ -730,6 +730,42 @@ fn room_notice(
      );
  }
  
@@ -6516,7 +6543,7 @@ index 85b2aff..c804222 100644
 +pub(super) fn announce_host_address(state: &mut AppState, on_create: bool) {
 +    match crate::app::lan_service::host_shareable_address(&state.match_state) {
 +        Some(address) => {
-+            let copied = crate::app::os_clipboard::set_text(&address);
++            let copied = state.platform.clipboard.copy_text(&address);
 +            let key = match (on_create, copied) {
 +                (true, true) => "VERA:HostAddressReady",
 +                (false, true) => "VERA:HostAddressCopied",
@@ -6528,6 +6555,7 @@ index 85b2aff..c804222 100644
 +                &mut state.frontend,
 +                &state.match_state,
 +                &state.process_assets,
++                &state.strings,
 +                &text,
 +            );
 +        }
@@ -6538,6 +6566,7 @@ index 85b2aff..c804222 100644
 +                &mut state.frontend,
 +                &state.match_state,
 +                &state.process_assets,
++                &state.strings,
 +                &text,
 +            );
 +        }
@@ -6548,7 +6577,7 @@ index 85b2aff..c804222 100644
  /// The setup dialog the admitted session shows: GameMode4 is WOL C2/C9.
  pub(crate) fn dialog(frontend: &FrontendState, match_state: &MatchState) -> SetupDialog {
      let flavor = if match_state.session_mode() == SessionMode::Wol {
-@@ -882,6 +916,9 @@ impl App {
+@@ -897,6 +933,9 @@ impl App {
              .session
              .set_network_player_ready(0, true)
              .expect("BC owns the local host node");
@@ -6559,10 +6588,10 @@ index 85b2aff..c804222 100644
      }
  
 diff --git a/src/app/shell_network_setup/actions.rs b/src/app/shell_network_setup/actions.rs
-index e64d4d7..0f046d2 100644
+index 6fd52517..e1ebc2d0 100644
 --- a/src/app/shell_network_setup/actions.rs
 +++ b/src/app/shell_network_setup/actions.rs
-@@ -259,6 +259,10 @@ pub(crate) fn apply_action(state: &mut AppState, action: SetupAction) {
+@@ -273,6 +273,10 @@ pub(crate) fn apply_action(state: &mut AppState, action: SetupAction) {
              crate::app::shell_wol::lobby::visit_lobby(&mut state.frontend);
              Ok(())
          }
@@ -6573,7 +6602,7 @@ index e64d4d7..0f046d2 100644
          SetupAction::MapOffer { download } => {
              crate::app::input::multiplayer_setup::drop_pointer(
                  &mut state.frontend,
-@@ -607,6 +611,7 @@ fn select(
+@@ -627,6 +631,7 @@ fn select(
              5 => NetworkRowKind::Ai(AiDifficulty::Normal),
              6 => NetworkRowKind::Ai(AiDifficulty::Hard),
              7 => NetworkRowKind::OpenObserver,
@@ -6581,7 +6610,7 @@ index e64d4d7..0f046d2 100644
              _ => anyhow::bail!("unknown setup row type"),
          };
          if let Some(peer) = match_state
-@@ -865,20 +870,19 @@ fn add_ai(
+@@ -887,20 +892,19 @@ fn add_ai(
          Some(SetupGroup::Players) => match_state.session.network_default_team(),
          _ => anyhow::bail!("Add AI belongs to a box header"),
      };
@@ -6609,24 +6638,21 @@ index e64d4d7..0f046d2 100644
          .session
          .network_row_choices(row)
 diff --git a/src/app/shell_network_setup/view.rs b/src/app/shell_network_setup/view.rs
-index de6c47f..02d124e 100644
+index 9621ad63..66bb774a 100644
 --- a/src/app/shell_network_setup/view.rs
 +++ b/src/app/shell_network_setup/view.rs
-@@ -465,18 +465,25 @@ pub(crate) fn view(
+@@ -464,18 +464,22 @@ pub(crate) fn view(
                          swatch: None,
                          greyed: false,
                      };
 +                    let mut add_ai_choices = vec![
 +                        item(0, crate::i18n::tr("VERA:AddAi")),
-+                        item(4, label(process_assets, "GUI:AIEasy")),
-+                        item(5, label(process_assets, "GUI:AINormal")),
-+                        item(6, label(process_assets, "GUI:AIHard")),
++                        item(4, label(strings, "GUI:AIEasy")),
++                        item(5, label(strings, "GUI:AINormal")),
++                        item(6, label(strings, "GUI:AIHard")),
 +                    ];
 +                    if !dialog.wol() {
-+                        add_ai_choices.push(item(
-+                            8,
-+                            process_assets.csf_label("VERA:LlmAi", "AI 大模型"),
-+                        ));
++                        add_ai_choices.push(item(8, crate::i18n::tr("VERA:LlmAi")));
 +                    }
                      combos.push(SetupCombo {
                          id: team_add_ai(visible_row),
@@ -6636,15 +6662,15 @@ index de6c47f..02d124e 100644
                          selected: Some(0),
 -                        choices: vec![
 -                            item(0, crate::i18n::tr("VERA:AddAi")),
--                            item(4, label(process_assets, "GUI:AIEasy")),
--                            item(5, label(process_assets, "GUI:AINormal")),
--                            item(6, label(process_assets, "GUI:AIHard")),
+-                            item(4, label(strings, "GUI:AIEasy")),
+-                            item(5, label(strings, "GUI:AINormal")),
+-                            item(6, label(strings, "GUI:AIHard")),
 -                        ],
 +                        choices: add_ai_choices,
                          list_w: 0,
                      });
                  }
-@@ -516,8 +523,11 @@ pub(crate) fn view(
+@@ -515,8 +519,11 @@ pub(crate) fn view(
          let color = choices.color_shell_value();
          let start = choices.start_position;
          let team = choices.team.shell_value();
@@ -6656,19 +6682,19 @@ index de6c47f..02d124e 100644
          } else if let Some(ai) = ai {
              match ai {
                  AiDifficulty::Easy => 4,
-@@ -541,8 +551,9 @@ pub(crate) fn view(
+@@ -540,8 +547,9 @@ pub(crate) fn view(
                  ),
                  None => human.name.clone(),
              })
 -            .unwrap_or_else(|| {
 -                label(
 +            .unwrap_or_else(|| match slot_value {
-+                8 => process_assets.csf_label("VERA:LlmAi", "AI 大模型"),
++                8 => crate::i18n::tr("VERA:LlmAi"),
 +                _ => label(
-                     process_assets,
+                     strings,
                      match slot_value {
                          2 => "GUI:Open",
-@@ -553,9 +564,16 @@ pub(crate) fn view(
+@@ -552,9 +560,16 @@ pub(crate) fn view(
                          7 => "GUI:OpenObserver",
                          _ => "GUI:Waiting",
                      },
@@ -6677,28 +6703,28 @@ index de6c47f..02d124e 100644
              });
 -        let ai_choices = [(4, "GUI:AIEasy"), (5, "GUI:AINormal"), (6, "GUI:AIHard")];
 +        let mut ai_choices: Vec<(i32, String)> = vec![
-+            (4, label(process_assets, "GUI:AIEasy")),
-+            (5, label(process_assets, "GUI:AINormal")),
-+            (6, label(process_assets, "GUI:AIHard")),
++            (4, label(strings, "GUI:AIEasy")),
++            (5, label(strings, "GUI:AINormal")),
++            (6, label(strings, "GUI:AIHard")),
 +        ];
 +        if !dialog.wol() {
-+            ai_choices.push((8, process_assets.csf_label("VERA:LlmAi", "AI 大模型")));
++            ai_choices.push((8, crate::i18n::tr("VERA:LlmAi")));
 +        }
          let mut players = Vec::new();
          if several {
              // VERA's host kicks a person to an Open seat, puts an AI in an
-@@ -582,8 +600,8 @@ pub(crate) fn view(
+@@ -581,8 +596,8 @@ pub(crate) fn view(
                  ));
              }
              if host && seat && (ai_allowed || ai.is_some()) {
 -                for (value, key) in ai_choices {
--                    players.push(item(value, label(process_assets, key)));
+-                    players.push(item(value, label(strings, key)));
 +                for (value, text) in &ai_choices {
 +                    players.push(item(*value, text.clone()));
                  }
              }
              if host && ai.is_some() {
-@@ -648,10 +666,10 @@ pub(crate) fn view(
+@@ -647,10 +662,10 @@ pub(crate) fn view(
                  });
                  //5EB060 asks the same vtable+40 used by the Skirmish mode list.
                  if mode.class.policy().lists_in_skirmish && !observer_only {
@@ -6706,17 +6732,17 @@ index de6c47f..02d124e 100644
 +                    for (value, text) in &ai_choices {
                          players.push(SetupChoice {
 -                            value,
--                            text: label(process_assets, key),
+-                            text: label(strings, key),
 +                            value: *value,
 +                            text: text.clone(),
                              swatch: None,
                              greyed: false,
                          });
 diff --git a/src/app/shell_skirmish.rs b/src/app/shell_skirmish.rs
-index 3687ed1..5143038 100644
+index eaf867ff..05cfa68f 100644
 --- a/src/app/shell_skirmish.rs
 +++ b/src/app/shell_skirmish.rs
-@@ -1465,6 +1465,26 @@ impl App {
+@@ -1491,6 +1491,27 @@ impl App {
          if !event.state.is_pressed() {
              return false;
          }
@@ -6737,13 +6763,14 @@ index 3687ed1..5143038 100644
 +                frontend,
 +                match_state,
 +                persistence,
++                exit,
 +                code,
 +            );
 +        }
          if event.physical_key == PhysicalKey::Code(KeyCode::Backspace) {
              let backspace = vera20k_gui::InputEvent::Key(vera20k_gui::Key::Backspace);
              return Self::choose_map_search_input(
-@@ -1758,6 +1778,7 @@ impl App {
+@@ -1779,6 +1800,7 @@ impl App {
          let focused = crate::ui::skirmish_shell::page::key(
              &mut frontend.shell_controller,
              &mut frontend.skirmish_shell_state,
@@ -6751,7 +6778,7 @@ index 3687ed1..5143038 100644
              event,
              |text| font.text_width(text),
          );
-@@ -2245,7 +2266,81 @@ impl App {
+@@ -2417,7 +2439,89 @@ impl App {
          );
      }
  
@@ -6763,10 +6790,18 @@ index 3687ed1..5143038 100644
 +        frontend: &mut FrontendState,
 +        match_state: &MatchState,
 +        persistence: &PersistenceState,
++        exit: &ProcessExit,
 +        code: KeyCode,
 +    ) -> bool {
-+        if Self::choose_map_search_ime_rect(platform, renderer, frontend, match_state, persistence)
-+            .is_none()
++        if Self::choose_map_search_ime_rect(
++            platform,
++            renderer,
++            frontend,
++            match_state,
++            persistence,
++            exit,
++        )
++        .is_none()
 +        {
 +            return false;
 +        }
@@ -6833,7 +6868,7 @@ index 3687ed1..5143038 100644
          renderer: &RendererState,
          frontend: &mut FrontendState,
          match_state: &MatchState,
-@@ -2253,15 +2348,22 @@ impl App {
+@@ -2425,15 +2529,22 @@ impl App {
          lines: f32,
      ) -> bool {
          let shell = &frontend.skirmish_shell_state;
@@ -6860,7 +6895,7 @@ index 3687ed1..5143038 100644
              frontend,
 diff --git a/src/app/smart_ai_micro.rs b/src/app/smart_ai_micro.rs
 new file mode 100644
-index 0000000..173f172
+index 00000000..173f172e
 --- /dev/null
 +++ b/src/app/smart_ai_micro.rs
 @@ -0,0 +1,495 @@
@@ -7360,7 +7395,7 @@ index 0000000..173f172
 +    }
 +}
 diff --git a/src/asset_tools/args.rs b/src/asset_tools/args.rs
-index 760b7cf..b903b10 100644
+index 3a76684d..1511668f 100644
 --- a/src/asset_tools/args.rs
 +++ b/src/asset_tools/args.rs
 @@ -15,6 +15,7 @@ use crate::asset_tools::verb_compare::CompareOptions;
@@ -7448,7 +7483,7 @@ index 760b7cf..b903b10 100644
          Verb::Help => "help",
      };
 diff --git a/src/asset_tools/mod.rs b/src/asset_tools/mod.rs
-index 4712f68..a1243e8 100644
+index 4712f686..a1243e88 100644
 --- a/src/asset_tools/mod.rs
 +++ b/src/asset_tools/mod.rs
 @@ -33,6 +33,7 @@ pub mod verb_export_model;
@@ -7461,10 +7496,10 @@ index 4712f68..a1243e8 100644
  pub mod verb_ini_expand;
 diff --git a/src/asset_tools/verb_hd_dump.rs b/src/asset_tools/verb_hd_dump.rs
 new file mode 100644
-index 0000000..25d7e6e
+index 00000000..ea198206
 --- /dev/null
 +++ b/src/asset_tools/verb_hd_dump.rs
-@@ -0,0 +1,515 @@
+@@ -0,0 +1,517 @@
 +//! `asset hd-dump <OUT_DIR>` — CNC_V2.5 offline HD art dumper.
 +//!
 +//! Dumps every theater's terrain tiles (`.rgba`), overlays & terrain objects
@@ -7489,7 +7524,7 @@ index 0000000..25d7e6e
 +use crate::assets::pal_file::Palette;
 +use crate::assets::shp_file::ShpFile;
 +use crate::map::theater::{self, TileKey};
-+use crate::rules::retail_sources::load_startup_rules;
++use crate::rules::retail_sources::RetailRulesSources;
 +use crate::rules::terrain_asset_catalog::TerrainAssetLoadPhase;
 +
 +const ALL_THEATERS: [&str; 6] = [
@@ -7743,8 +7778,10 @@ index 0000000..25d7e6e
 +        None => ALL_THEATERS.iter().map(|s| (*s).to_string()).collect(),
 +    };
 +
-+    let mut rules_opt =
-+        load_startup_rules(manager, Arc::default(), Arc::default()).and_then(|s| s.into_parts().0);
++    let mut rules_opt = RetailRulesSources::select(manager)
++        .ok()
++        .and_then(|build| build.into_startup(Arc::default(), Arc::default()).ok())
++        .and_then(|s| s.into_parts().0);
 +
 +    let mut theaters_processed = Vec::new();
 +    let mut terrain_seen: HashSet<u64> = HashSet::new();
@@ -7981,7 +8018,7 @@ index 0000000..25d7e6e
 +    }
 +}
 diff --git a/src/bin/asset.rs b/src/bin/asset.rs
-index 0b8dddd..95ee6ab 100644
+index 0b8dddda..95ee6abe 100644
 --- a/src/bin/asset.rs
 +++ b/src/bin/asset.rs
 @@ -11,8 +11,8 @@ use vera20k::asset_tools::names::NameDict;
@@ -8008,10 +8045,10 @@ index 0b8dddd..95ee6ab 100644
  
      Ok(())
 diff --git a/src/entry.rs b/src/entry.rs
-index 05c4efd..e99ad3f 100644
+index d5428c59..105558d5 100644
 --- a/src/entry.rs
 +++ b/src/entry.rs
-@@ -202,7 +202,12 @@ fn run_with(
+@@ -228,7 +228,12 @@ fn run_with(
      // never both write VERA.INI on quit. Capture modes are automation-only and
      // are deliberately left ungated so parallel captures still run —
      // VERA-internal exemption, native has no capture mode.
@@ -8025,7 +8062,7 @@ index 05c4efd..e99ad3f 100644
              match crate::util::single_instance::acquire(crate::app::WINDOW_TITLE) {
                  crate::util::single_instance::SingleInstance::Acquired(guard) => Some(guard),
 diff --git a/src/i18n/vera20k.en.ini b/src/i18n/vera20k.en.ini
-index 5bdcbd2..4c44c06 100644
+index e8246b5b..55ad98d6 100644
 --- a/src/i18n/vera20k.en.ini
 +++ b/src/i18n/vera20k.en.ini
 @@ -291,6 +291,19 @@ VERA:GuardZoneDesc=With armed units selected, press and then left click an area:
@@ -8072,7 +8109,7 @@ index 5bdcbd2..4c44c06 100644
  
  ; LAN game room: lines in its chat when the players' games do not agree,
  ; when the host leaves, and when a player leaves while the map loads (the
-@@ -1209,6 +1239,15 @@ VERA:ModuleSender=Module
+@@ -1218,6 +1248,15 @@ VERA:ModuleSender=Module
  VERA:ModuleStopped={reason}. The match continues without it.
  VERA:ModUse=Use This Mod
  VERA:ModUseHelp=Restart the game with what you picked.
@@ -8088,7 +8125,7 @@ index 5bdcbd2..4c44c06 100644
  ; Add Mod imports the downloaded ZIPs or extracted folders for one mod. {mod} is its name, {error} is why the files could not be added.
  VERA:ModAdd=Add Mod
  VERA:ModAddHelp=Import a mod from downloaded ZIPs or extracted folders.
-@@ -1580,3 +1619,7 @@ VERA:ExperimentalHelp=Open experimental options.
+@@ -1589,3 +1628,7 @@ VERA:ExperimentalHelp=Open experimental options.
  VERA:ExtensionsOptions=Extensions
  VERA:ExtensionsOptionsHelp=Open Ares and VERA20k extension settings.
  VERA:MapPictureRendering=Rendering the HD map picture...
@@ -8097,7 +8134,7 @@ index 5bdcbd2..4c44c06 100644
 +VERA:AILlm=LLM AI
 +VERA:PlayerLlmAI=Computer opponent controlled by an external LLM / AI agent through the CNC_V2.5 interface.
 diff --git a/src/i18n/vera20k.zh-CN.ini b/src/i18n/vera20k.zh-CN.ini
-index 84f9d11..7d570e8 100644
+index 8d95e6b4..72ec16a3 100644
 --- a/src/i18n/vera20k.zh-CN.ini
 +++ b/src/i18n/vera20k.zh-CN.ini
 @@ -269,6 +269,19 @@ VERA:GuardZoneDesc=选中武装单位后按下此键，再用鼠标左键点击
@@ -8144,7 +8181,7 @@ index 84f9d11..7d570e8 100644
  
  ; 局域网游戏房间：玩家的游戏无法达成一致、主机离开，以及有玩家在地图载入时离开（房间随后重新打开）时聊天中的消息。
  VERA:LanRulesUnavailable=所选的多人游戏原版规则或生成地图所需的数据不可用。
-@@ -1019,6 +1049,15 @@ VERA:ModuleSender=模块
+@@ -1026,6 +1056,15 @@ VERA:ModuleSender=模块
  VERA:ModuleStopped={reason}。对局将在没有该模块的情况下继续。
  VERA:ModUse=使用此模组
  VERA:ModUseHelp=按你的选择重新启动游戏。
@@ -8160,7 +8197,7 @@ index 84f9d11..7d570e8 100644
  ; “添加模组”可导入同一个模组的 ZIP 压缩包或已解压的文件夹。{mod} 是模组名称，{error} 是出错原因。
  VERA:ModAdd=添加模组
  VERA:ModAddHelp=从下载的 ZIP 压缩包或已解压的文件夹导入模组。
-@@ -1373,3 +1412,7 @@ VERA:HdLookNeedsPack=高清画面需要一个带高清美术包的模组。请
+@@ -1380,3 +1419,7 @@ VERA:HdLookNeedsPack=高清画面需要一个带高清美术包的模组。请
  VERA:HdArtOnLine=高清画面已开启
  VERA:HdArtOffLine=高清画面已关闭
  VERA:MapPictureRendering=高清地图渲染中…
@@ -8169,7 +8206,7 @@ index 84f9d11..7d570e8 100644
 +VERA:AILlm=AI 大模型
 +VERA:PlayerLlmAI=由外部大语言模型 / Agent 通过 CNC_V2.5 接口实时指挥的电脑玩家（严格战争迷雾视角）。
 diff --git a/src/net/udp.rs b/src/net/udp.rs
-index 07657cb..de85775 100644
+index 07657cb2..de857759 100644
 --- a/src/net/udp.rs
 +++ b/src/net/udp.rs
 @@ -16,11 +16,11 @@
@@ -8812,12 +8849,12 @@ index 07657cb..de85775 100644
      result
  }
 diff --git a/src/net/udp_tests.rs b/src/net/udp_tests.rs
-index a85515d..cc10740 100644
+index 362f3760..2bb02e95 100644
 --- a/src/net/udp_tests.rs
 +++ b/src/net/udp_tests.rs
-@@ -2258,3 +2258,146 @@ fn authored_stage_rollover_reacks_the_registered_receipt_until_new_gameplay() {
-     assert_eq!(malformed_after_receipt(&mut host, 4, 2), 2);
-     assert!(host.pop_global_received().is_none());
+@@ -359,3 +359,137 @@ fn dropping_transport_closes_both_bound_sockets_and_all_connection_state() {
+     assert_eq!(fresh.primary_addr().unwrap(), config.primary);
+     assert_eq!(fresh.alternate_addr().unwrap(), config.alternate);
  }
 +
 +#[test]
@@ -8953,29 +8990,22 @@ index a85515d..cc10740 100644
 +        std::thread::yield_now();
 +    }
 +}
-+
-+#[test]
-+fn primary_shareable_address_returns_single_parseable_address() {
-+    if let Some(addr) = primary_shareable_address(DEFAULT_LAN_PORT, Some(DEFAULT_LAN_PORT)) {
-+        assert!(!addr.contains('\n') && !addr.contains(' '));
-+        let parsed = parse_direct_address(&addr, DEFAULT_LAN_PORT).unwrap();
-+        assert_eq!(parsed.port(), DEFAULT_LAN_PORT);
-+    }
-+}
 diff --git a/src/render/gpu.rs b/src/render/gpu.rs
-index 8d9df80..88960cd 100644
+index a59bf09f..08b3c756 100644
 --- a/src/render/gpu.rs
 +++ b/src/render/gpu.rs
-@@ -268,6 +268,8 @@ pub struct GpuContext {
+@@ -269,7 +269,9 @@ pub struct GpuContext {
+     timer: super::gpu_timer::GpuTimer,
      /// VERA's whole-viewport colour-vision filter. Every present path shares
      /// it, including the synchronous loading repaints outside the frame loop.
-     pub(crate) color_vision: super::color_vision::ColorVisionFilter,
+-    color_vision: super::color_vision::ColorVisionFilter,
++    pub(crate) color_vision: super::color_vision::ColorVisionFilter,
 +    /// CNC_V2.5 battlefield directional AA + AMD CAS/RCAS sharpening filter.
 +    pub(crate) post_enhance: super::post_enhance::PostEnhanceFilter,
      /// Where frames are composed when the surface can only be drawn to: the
      /// browser canvas and the OpenGL compatibility mode. `None` elsewhere.
      web_present: Option<Arc<web_present::WebPresent>>,
-@@ -395,6 +397,7 @@ impl GpuContext {
+@@ -397,6 +399,7 @@ impl GpuContext {
              capture_target: Some(capture_target),
              timer: super::gpu_timer::GpuTimer::default(),
              color_vision: super::color_vision::ColorVisionFilter::new(),
@@ -8983,7 +9013,7 @@ index 8d9df80..88960cd 100644
              web_present: None,
          })
      }
-@@ -721,6 +724,7 @@ impl GpuContext {
+@@ -725,6 +728,7 @@ impl GpuContext {
              capture_target,
              timer,
              color_vision: super::color_vision::ColorVisionFilter::new(),
@@ -8991,7 +9021,7 @@ index 8d9df80..88960cd 100644
              web_present,
          })
      }
-@@ -732,6 +736,22 @@ impl GpuContext {
+@@ -764,6 +768,22 @@ impl GpuContext {
          self.color_vision.set_matrix(matrix);
      }
  
@@ -9015,7 +9045,7 @@ index 8d9df80..88960cd 100644
      pub(crate) fn encode_color_vision(
          &self,
 diff --git a/src/render/hd_art.rs b/src/render/hd_art.rs
-index 7b85405..245675e 100644
+index 567b3d44..9ea71874 100644
 --- a/src/render/hd_art.rs
 +++ b/src/render/hd_art.rs
 @@ -77,13 +77,27 @@ pub(crate) fn frame_hash(width: u32, height: u32, indices: &[u8]) -> u64 {
@@ -9050,7 +9080,7 @@ index 7b85405..245675e 100644
          .map(|mod_dir| mod_dir.join("hd_art").join("pack"))
          .filter(|dir| dir.is_dir())
 diff --git a/src/render/mod.rs b/src/render/mod.rs
-index c146178..b70aa56 100644
+index 1c4ef585..c0bfb94a 100644
 --- a/src/render/mod.rs
 +++ b/src/render/mod.rs
 @@ -35,6 +35,7 @@ pub mod cell_window;
@@ -9063,7 +9093,7 @@ index c146178..b70aa56 100644
  #[cfg(all(test, any(tests_render_a_r, tests_app_presentation, tests_render_s_z)))]
 diff --git a/src/render/post_enhance.rs b/src/render/post_enhance.rs
 new file mode 100644
-index 0000000..2fc8cba
+index 00000000..2fc8cba1
 --- /dev/null
 +++ b/src/render/post_enhance.rs
 @@ -0,0 +1,416 @@
@@ -9485,7 +9515,7 @@ index 0000000..2fc8cba
 +}
 diff --git a/src/render/post_enhance.wgsl b/src/render/post_enhance.wgsl
 new file mode 100644
-index 0000000..e9ebabb
+index 00000000..e9ebabbc
 --- /dev/null
 +++ b/src/render/post_enhance.wgsl
 @@ -0,0 +1,175 @@
@@ -9665,7 +9695,7 @@ index 0000000..e9ebabb
 +    return vec4f(srgb_decode(contrasted), c.a);
 +}
 diff --git a/src/render/radar/interaction.rs b/src/render/radar/interaction.rs
-index 6f4115e..457cd21 100644
+index 1fe29097..dcc8e24e 100644
 --- a/src/render/radar/interaction.rs
 +++ b/src/render/radar/interaction.rs
 @@ -7,8 +7,9 @@ use super::geometry::NativeRadarSurfaceGeometry;
@@ -9702,7 +9732,7 @@ index 6f4115e..457cd21 100644
          let transition = self.viewport_state.update(rect);
          let _native_old_border_visits = transition.dirty_previous_border;
 diff --git a/src/render/radar/viewport.rs b/src/render/radar/viewport.rs
-index 5f7fe8a..df79406 100644
+index 5f7fe8ab..df794069 100644
 --- a/src/render/radar/viewport.rs
 +++ b/src/render/radar/viewport.rs
 @@ -167,6 +167,23 @@ fn native_viewport_rect_from_center(
@@ -9729,31 +9759,8 @@ index 5f7fe8a..df79406 100644
  #[derive(Debug, Clone, PartialEq, Eq)]
  pub(super) struct NativeRadarViewportTransition {
      pub previous: NativeRadarRect,
-diff --git a/src/render/radar/viewport_tests.rs b/src/render/radar/viewport_tests.rs
-index cfc7c6d..d4c1e43 100644
---- a/src/render/radar/viewport_tests.rs
-+++ b/src/render/radar/viewport_tests.rs
-@@ -919,3 +919,18 @@ fn native_outlines_match_retained_surface_nearest_raster_at_half_one_and_one_hal
-         );
-     }
- }
-+
-+#[test]
-+fn clamp_viewport_rect_keeps_oversized_4k_camera_within_radar_surface() {
-+    let surface = NativeRadarSurfaceGeometry::from_raw_rect(0, 0, 112, 112).unwrap();
-+    let (max_w, max_h) = surface.generated_size();
-+    let raw = native_viewport_rect(surface, (56, 56), 3840, 2160, 0.5);
-+    assert!(
-+        raw.h > max_h || raw.w > max_w,
-+        "test fixture should overflow raw native radar bounds"
-+    );
-+    let clamped = clamp_viewport_rect_to_surface(raw, surface);
-+    assert!(clamped.x >= 0 && clamped.y >= 0);
-+    assert!(clamped.x + clamped.w <= max_w);
-+    assert!(clamped.y + clamped.h <= max_h);
-+}
 diff --git a/src/rules/personality.rs b/src/rules/personality.rs
-index 6a4f393..84dfe47 100644
+index 6a4f393f..84dfe479 100644
 --- a/src/rules/personality.rs
 +++ b/src/rules/personality.rs
 @@ -372,6 +372,15 @@ pub struct CommanderFeedbackRules {
@@ -9816,10 +9823,10 @@ index 6a4f393..84dfe47 100644
  /// answer on every platform and every Rust release, because it is part of the
  /// scenario's AI setup and therefore of what a replay expects.
 diff --git a/src/rules/personality_tests.rs b/src/rules/personality_tests.rs
-index 5ef2fd9..ed58fe2 100644
+index 4c6c7aec..6fa9839d 100644
 --- a/src/rules/personality_tests.rs
 +++ b/src/rules/personality_tests.rs
-@@ -394,4 +394,29 @@ fn commander_feedback_defaults_and_rules_overrides() {
+@@ -254,4 +254,29 @@ fn commander_feedback_defaults_and_rules_overrides() {
      assert_eq!(assigned.assigned("Computer1"), Some("Warren"));
      assert_eq!(assigned.assigned("computer3"), Some("Oleg"));
      assert_eq!(assigned.assigned("Computer2"), None);
@@ -9850,7 +9857,7 @@ index 5ef2fd9..ed58fe2 100644
 +    );
  }
 diff --git a/src/sim/command.rs b/src/sim/command.rs
-index 15d1617..4afa444 100644
+index cd79a6ec..0d674b78 100644
 --- a/src/sim/command.rs
 +++ b/src/sim/command.rs
 @@ -876,7 +876,7 @@ impl ModuleMessageRecord {
@@ -9872,7 +9879,7 @@ index 15d1617..4afa444 100644
          }
          Some(Self {
 diff --git a/src/sim/ext_modules/claims.rs b/src/sim/ext_modules/claims.rs
-index 9dc06f1..6848c41 100644
+index adf7002b..4fcaec87 100644
 --- a/src/sim/ext_modules/claims.rs
 +++ b/src/sim/ext_modules/claims.rs
 @@ -156,19 +156,33 @@ impl HouseClaim {
@@ -10007,7 +10014,7 @@ index 9dc06f1..6848c41 100644
 +                &mut self.substrate.entities,
 +                &self.interner,
 +                &self.houses,
-+                self.resolved_terrain.as_ref(),
++                self.map.resolved_terrain.as_ref(),
 +                self.session.binary_frame(),
 +                owner,
 +                rules,
@@ -10063,10 +10070,10 @@ index 9dc06f1..6848c41 100644
      /// `set` of `ControlDomains` on house `index` (module docs).
      pub(super) fn write_control_domains(
 diff --git a/src/sim/ext_modules_message_tests.rs b/src/sim/ext_modules_message_tests.rs
-index 928431d..36f896e 100644
+index 77198308..f0d6dbb3 100644
 --- a/src/sim/ext_modules_message_tests.rs
 +++ b/src/sim/ext_modules_message_tests.rs
-@@ -97,17 +97,23 @@ fn a_message_record_carries_its_source_and_bytes() {
+@@ -66,17 +66,23 @@ fn a_message_record_carries_its_source_and_bytes() {
      };
      let record = message.encode().expect("encodes");
      assert_eq!(ModuleMessageRecord::decode(&record), Some(message.clone()));
@@ -10094,7 +10101,7 @@ index 928431d..36f896e 100644
          data: vec![9; 96],
          ..message
 diff --git a/src/sim/movement/foot_speed.rs b/src/sim/movement/foot_speed.rs
-index 1bd4257..7719f38 100644
+index 92e0ef01..4a81c7dd 100644
 --- a/src/sim/movement/foot_speed.rs
 +++ b/src/sim/movement/foot_speed.rs
 @@ -30,16 +30,33 @@ pub fn owner_speed_bonus(
@@ -10196,10 +10203,10 @@ index 1bd4257..7719f38 100644
          entity.effect_speed_multiplier(),
      )
 diff --git a/src/sim/movement/hover_process.rs b/src/sim/movement/hover_process.rs
-index 057619e..d59c9cf 100644
+index c00871d4..8b2838ad 100644
 --- a/src/sim/movement/hover_process.rs
 +++ b/src/sim/movement/hover_process.rs
-@@ -389,15 +389,17 @@ fn hover_foot_speed(
+@@ -393,15 +393,17 @@ fn hover_foot_speed(
      houses: &Houses,
      id: u64,
      rules: &RuleSet,
@@ -10218,7 +10225,7 @@ index 057619e..d59c9cf 100644
      )
  }
  
-@@ -479,6 +481,7 @@ impl Simulation {
+@@ -483,6 +485,7 @@ impl Simulation {
          let Some(start) = hover_location(&self.substrate.entities, id) else {
              return Ok(false);
          };
@@ -10226,7 +10233,7 @@ index 057619e..d59c9cf 100644
          let mut speed = self::hover(&self.substrate.entities, id).map_or(0, |hover| {
              hover.step_leptons(hover_foot_speed(
                  &self.substrate.entities,
-@@ -486,6 +489,7 @@ impl Simulation {
+@@ -490,6 +493,7 @@ impl Simulation {
                  &self.houses,
                  id,
                  rules,
@@ -10234,7 +10241,7 @@ index 057619e..d59c9cf 100644
              ))
          });
          let head =
-@@ -514,6 +518,7 @@ impl Simulation {
+@@ -518,6 +522,7 @@ impl Simulation {
                      &self.houses,
                      id,
                      rules,
@@ -10243,7 +10250,7 @@ index 057619e..d59c9cf 100644
              });
          }
 diff --git a/src/sim/movement/mech.rs b/src/sim/movement/mech.rs
-index 4e4acd4..cbf9257 100644
+index 85fa05ed..5dc6940c 100644
 --- a/src/sim/movement/mech.rs
 +++ b/src/sim/movement/mech.rs
 @@ -197,11 +197,12 @@ impl Simulation {
@@ -10261,7 +10268,7 @@ index 4e4acd4..cbf9257 100644
          let current = ground_pose::position_world_coord(&actor.position);
          let Some(actor) = self.substrate.entities.get_mut(id) else {
 diff --git a/src/sim/movement/movement_tick.rs b/src/sim/movement/movement_tick.rs
-index 3783eaf..fe4a9b8 100644
+index fbc68645..e9c9ea2b 100644
 --- a/src/sim/movement/movement_tick.rs
 +++ b/src/sim/movement/movement_tick.rs
 @@ -356,6 +356,7 @@ fn advance_ordinary_mover(
@@ -10342,10 +10349,10 @@ index 3783eaf..fe4a9b8 100644
  
  pub(crate) fn finish_movement_pass(pending: PendingMovementPass) -> MovementTickStats {
 diff --git a/src/sim/movement/track_host.rs b/src/sim/movement/track_host.rs
-index ae96d9c..568c885 100644
+index 74471c44..bee31950 100644
 --- a/src/sim/movement/track_host.rs
 +++ b/src/sim/movement/track_host.rs
-@@ -283,6 +283,7 @@ impl Simulation {
+@@ -285,6 +285,7 @@ impl Simulation {
              .entities
              .get(invocation.entity_id)
              .and_then(|e| self.interner.object_type(e.type_ref(), rules));
@@ -10353,24 +10360,24 @@ index ae96d9c..568c885 100644
          let Some(entity) = self.substrate.entities.get_mut(invocation.entity_id) else {
              return Ok(TrackPass::default());
          };
-@@ -293,13 +294,14 @@ impl Simulation {
+@@ -295,13 +296,14 @@ impl Simulation {
          // order. No scalar speed update crosses the world receiver handoff.
          // The prefix also runs for `retry`, whose budget masks its speed.
-         let current_grid = self.path_grid.as_deref();
+         let current_grid = self.map.path_grid.as_deref();
 -        let (fresh_budget, first_car) = super::track_speed::advance(
 +        let (fresh_budget, first_car) = super::track_speed::advance_with_cap(
              entity,
              object,
              rules,
              &self.houses,
-             self.resolved_terrain.as_ref(),
+             self.map.resolved_terrain.as_ref(),
              current_grid,
 +            group_speed_cap,
          );
          if let Some(first) = first_car {
              let bits = entity.foot_speed.native_applied_fraction().bits();
 diff --git a/src/sim/movement/track_speed.rs b/src/sim/movement/track_speed.rs
-index 406dbd9..3d805a7 100644
+index 406dbd95..3d805a7f 100644
 --- a/src/sim/movement/track_speed.rs
 +++ b/src/sim/movement/track_speed.rs
 @@ -162,6 +162,7 @@ fn braking_distance(
@@ -10417,7 +10424,7 @@ index 406dbd9..3d805a7 100644
      let destination = loco.track_destination(family);
      let selector = loco.track_progress(family).map_or(-1, |p| p.turn_index());
 diff --git a/src/sim/scenario_bootstrap/launch_houses.rs b/src/sim/scenario_bootstrap/launch_houses.rs
-index 8b0fdbb..c96285b 100644
+index 13e66f8c..7c3e0690 100644
 --- a/src/sim/scenario_bootstrap/launch_houses.rs
 +++ b/src/sim/scenario_bootstrap/launch_houses.rs
 @@ -361,6 +361,7 @@ pub fn initialize_skirmish_launch_houses(
@@ -10428,7 +10435,7 @@ index 8b0fdbb..c96285b 100644
  }
  
  /// VERA shared control: when players share Houses, record which House each
-@@ -1112,12 +1113,33 @@ pub fn populate_launch_houses(
+@@ -1119,12 +1120,33 @@ pub fn populate_launch_houses(
                  .commander
                  .as_deref()
                  .or_else(|| feedback.assigned(&slot.owner_name));
@@ -10469,10 +10476,10 @@ index 8b0fdbb..c96285b 100644
              if let Some(definition) = personality
                  .and_then(|index| rules.personalities().get(index))
 diff --git a/src/sim/world/command_admission_tests.rs b/src/sim/world/command_admission_tests.rs
-index 2e43a9a..4d168c2 100644
+index 6c113dc6..c93a1c20 100644
 --- a/src/sim/world/command_admission_tests.rs
 +++ b/src/sim/world/command_admission_tests.rs
-@@ -2135,3 +2135,71 @@ fn an_enslaved_unit_refuses_its_own_orders_and_bunker_ejection() {
+@@ -612,3 +612,71 @@ fn an_enslaved_unit_refuses_its_own_orders_and_bunker_ejection() {
          Some(&rules),
      ));
  }
@@ -10545,7 +10552,7 @@ index 2e43a9a..4d168c2 100644
 +    assert_eq!(executed_lockstep, 0);
 +}
 diff --git a/src/sim/world/command_schedule.rs b/src/sim/world/command_schedule.rs
-index 0304125..d1a4fca 100644
+index e7da8ec8..e0b2656e 100644
 --- a/src/sim/world/command_schedule.rs
 +++ b/src/sim/world/command_schedule.rs
 @@ -2535,6 +2535,9 @@ impl DoListHost<QueuedCommand> for WorldCommandHost<'_, '_, '_> {
@@ -10559,11 +10566,11 @@ index 0304125..d1a4fca 100644
                  .sim
                  .houses
 diff --git a/src/sim/world/fork.rs b/src/sim/world/fork.rs
-index 30cb157..9a8cc5b 100644
+index 46a0f47b..9476989a 100644
 --- a/src/sim/world/fork.rs
 +++ b/src/sim/world/fork.rs
 @@ -112,6 +112,7 @@ fork_helpers! {
-     object_placement_scope_depth,
+     object_placement_scope,
      buildup_bypass,
      reflected_warhead,
 +    group_speed_caps,
@@ -10571,10 +10578,10 @@ index 30cb157..9a8cc5b 100644
      scenario_rng,
      main_rng,
 diff --git a/src/sim/world/house_defeat.rs b/src/sim/world/house_defeat.rs
-index b2104b9..8127736 100644
+index a33c7b0e..58ab145a 100644
 --- a/src/sim/world/house_defeat.rs
 +++ b/src/sim/world/house_defeat.rs
-@@ -490,6 +490,35 @@ impl Simulation {
+@@ -522,6 +522,35 @@ impl Simulation {
                  owner,
                  registry,
              );
@@ -10612,7 +10619,7 @@ index b2104b9..8127736 100644
                  house.release_repair_latch(self.session.binary_frame());
 diff --git a/src/sim/world/llm_delegation.rs b/src/sim/world/llm_delegation.rs
 new file mode 100644
-index 0000000..2cfccd2
+index 00000000..2cfccd26
 --- /dev/null
 +++ b/src/sim/world/llm_delegation.rs
 @@ -0,0 +1,470 @@
@@ -11087,7 +11094,7 @@ index 0000000..2cfccd2
 +    }
 +}
 diff --git a/src/sim/world/mod.rs b/src/sim/world/mod.rs
-index 25f90a8..6317b73 100644
+index 0dd60fdf..7fdbc88b 100644
 --- a/src/sim/world/mod.rs
 +++ b/src/sim/world/mod.rs
 @@ -55,6 +55,7 @@ mod idle_sleep;
@@ -11098,7 +11105,7 @@ index 25f90a8..6317b73 100644
  mod object_entry;
  mod queued_command;
  mod quiet_units;
-@@ -996,6 +997,12 @@ pub struct Simulation {
+@@ -1002,6 +1003,12 @@ pub struct Simulation {
      /// Synchronous, never saved or hashed.
      #[serde(skip, default)]
      pub(crate) reflected_warhead: Forked<gated::ReflectedWarhead>,
@@ -11112,10 +11119,10 @@ index 25f90a8..6317b73 100644
      /// drawn once at scenario start; saved and hashed. See
      /// `sim::ares_make_stuff_up`.
 diff --git a/src/sim/world/object_turn.rs b/src/sim/world/object_turn.rs
-index e1e6094..f6f0f1f 100644
+index f98b88ce..187955f3 100644
 --- a/src/sim/world/object_turn.rs
 +++ b/src/sim/world/object_turn.rs
-@@ -1066,6 +1066,7 @@ impl Simulation {
+@@ -1114,6 +1114,7 @@ impl Simulation {
          }
          // The grid is borrowed in place, beside the other fields: a snapshot
          // would count a shared handle up and down for every mover's visit.
@@ -11123,7 +11130,7 @@ index e1e6094..f6f0f1f 100644
          let mut pending_movement = movement::movement_tick::begin_movement(
              &mut sim.substrate.entities,
              stable_id,
-@@ -1076,6 +1077,7 @@ impl Simulation {
+@@ -1124,6 +1125,7 @@ impl Simulation {
              &sim.interner,
              rules,
              &sim.houses,
@@ -11131,7 +11138,7 @@ index e1e6094..f6f0f1f 100644
          );
          // Process_Movement's no-queue request and the Process_Track after it.
          // When the active-track Process_Track(0) ends its track, the same
-@@ -1982,7 +1984,8 @@ impl Simulation {
+@@ -2091,7 +2093,8 @@ impl Simulation {
                  // the counter it admits. Ask it once and advance on its
                  // answer, so a foot is asked one time per frame.
                  let speed_rules =
@@ -11142,18 +11149,18 @@ index e1e6094..f6f0f1f 100644
                      crate::sim::animation::foot_body_frame_due(
                          entity,
 diff --git a/src/sim/world/sim_construction.rs b/src/sim/world/sim_construction.rs
-index 52f4333..9544477 100644
+index e74343ca..f77906fe 100644
 --- a/src/sim/world/sim_construction.rs
 +++ b/src/sim/world/sim_construction.rs
-@@ -271,6 +271,7 @@ impl Simulation {
-             object_placement_scope_depth: Forked::new(0),
+@@ -270,6 +270,7 @@ impl Simulation {
+             object_placement_scope: Forked::new(Default::default()),
              buildup_bypass: Forked::new(false),
              reflected_warhead: Default::default(),
 +            group_speed_caps: Default::default(),
              ares_made_up_rules: Forked::new(None),
              scenario_rng: Forked::new(SimRng::new(seed)),
              main_rng: Forked::new(SimRng::new(seed)),
-@@ -466,6 +467,29 @@ impl Simulation {
+@@ -450,6 +451,29 @@ impl Simulation {
          &self.substrate.entities
      }
  
@@ -11184,10 +11191,10 @@ index 52f4333..9544477 100644
      /// none: for the presentation's atlas check, which then checks only
      /// those. The simulation never reads these logs.
 diff --git a/src/sim/world/world_commands.rs b/src/sim/world/world_commands.rs
-index 4dd20cb..c94fb1f 100644
+index 9b12c22e..5b691b94 100644
 --- a/src/sim/world/world_commands.rs
 +++ b/src/sim/world/world_commands.rs
-@@ -743,31 +743,43 @@ impl Simulation {
+@@ -773,31 +773,43 @@ impl Simulation {
                  entity_id,
                  target_rx,
                  target_ry,
@@ -11253,7 +11260,7 @@ index 4dd20cb..c94fb1f 100644
              Command::Stop { entity_id } => {
                  // Event IDLE 0x004C74CB..0x004C76BB replaces the Event
                  // receiver with its decoded actor at 0x004C74D3. It never
-@@ -804,6 +816,7 @@ impl Simulation {
+@@ -834,6 +846,7 @@ impl Simulation {
                  {
                      return Ok(());
                  }
@@ -11261,7 +11268,7 @@ index 4dd20cb..c94fb1f 100644
                  // `0x004C752A..0x004C7577`: off a bridge, an actor on a flat
                  // cell whose screen projection lands in another cell (low
                  // ground drawn behind a cliff) ends the event here, before any
-@@ -1032,17 +1045,23 @@ impl Simulation {
+@@ -1076,17 +1089,23 @@ impl Simulation {
                  entity_id,
                  target,
                  destination,
@@ -11296,7 +11303,7 @@ index 4dd20cb..c94fb1f 100644
              Command::Guard { entity_id, target } => self
                  .apply_megamission_command(
                      *entity_id,
-@@ -1509,6 +1528,17 @@ impl Simulation {
+@@ -1587,6 +1606,17 @@ impl Simulation {
                  let Some(owner) = self.interner.key_id(command_owner) else {
                      return Err(CommandRefusal::Other);
                  };
@@ -11315,7 +11322,7 @@ index 4dd20cb..c94fb1f 100644
                      &self.session,
                      &self.houses,
 diff --git a/src/skirmish_launch.rs b/src/skirmish_launch.rs
-index 5c1e2c7..29c1db9 100644
+index 51a7ad32..822213f9 100644
 --- a/src/skirmish_launch.rs
 +++ b/src/skirmish_launch.rs
 @@ -1035,6 +1035,10 @@ pub struct SkirmishLaunchSession {
@@ -11390,7 +11397,7 @@ index 5c1e2c7..29c1db9 100644
      }
  
 diff --git a/src/ui/lan_shell.rs b/src/ui/lan_shell.rs
-index 9c5eecf..8f5cae8 100644
+index 56356673..5c659708 100644
 --- a/src/ui/lan_shell.rs
 +++ b/src/ui/lan_shell.rs
 @@ -15,6 +15,8 @@ use crate::ui::shell::menu_page::{self, MenuPageButtonSpec, MenuPageLayout, Menu
@@ -11449,7 +11456,7 @@ index 9c5eecf..8f5cae8 100644
              OBSERVER_IMAGE | OBSERVER_TOGGLE => {
                  return Some(LanLobbyAction::ObserverChanged(!observer));
 diff --git a/src/ui/main_menu_dialogs/options.rs b/src/ui/main_menu_dialogs/options.rs
-index bb6efb3..7eb15a5 100644
+index 7ee28516..7467215a 100644
 --- a/src/ui/main_menu_dialogs/options.rs
 +++ b/src/ui/main_menu_dialogs/options.rs
 @@ -1489,6 +1489,8 @@ impl Default for LauncherOptionsValues {
@@ -11462,7 +11469,7 @@ index bb6efb3..7eb15a5 100644
              C::TouchControls,
          ] {
 diff --git a/src/ui/messages.rs b/src/ui/messages.rs
-index 48767ce..9a880f9 100644
+index d9b00701..1b6eeec5 100644
 --- a/src/ui/messages.rs
 +++ b/src/ui/messages.rs
 @@ -23,6 +23,10 @@ pub const MESSAGE_LINE_HEIGHT_PX: i32 = 19;
@@ -11586,7 +11593,7 @@ index 48767ce..9a880f9 100644
      pub fn input(&mut self, key: EditKey, measure: &dyn Fn(&str) -> i32) -> EditInput {
          let limit = self.max_width_px - MESSAGE_EDIT_WIDTH_MARGIN_PX;
 diff --git a/src/ui/mods_shell.rs b/src/ui/mods_shell.rs
-index be3a927..70a8148 100644
+index be3a9272..70a81483 100644
 --- a/src/ui/mods_shell.rs
 +++ b/src/ui/mods_shell.rs
 @@ -26,6 +26,12 @@ pub(crate) const NEW: u16 = 0x7E35;
@@ -11638,7 +11645,7 @@ index be3a927..70a8148 100644
      }
  
 diff --git a/src/ui/multiplayer_setup.rs b/src/ui/multiplayer_setup.rs
-index ebf58bc..a883245 100644
+index f497f1c5..b554b433 100644
 --- a/src/ui/multiplayer_setup.rs
 +++ b/src/ui/multiplayer_setup.rs
 @@ -53,6 +53,8 @@ pub(crate) const ROOM_SIZE: u16 = 0x7F10;
@@ -11738,17 +11745,8 @@ index ebf58bc..a883245 100644
              MAP_OFFER_DOWNLOAD => SetupAction::MapOffer { download: true },
              MAP_OFFER_LEAVE => SetupAction::MapOffer { download: false },
              control if team_join_row(control).is_some() => SetupAction::Join { control },
-@@ -3418,6 +3449,8 @@ mod tests {
-             native.insert(CHOOSE_MAP, below);
-             if flavor == SetupFlavor::Wol {
-                 native.insert(LOBBY, below.translate(0, step));
-+            } else {
-+                native.insert(COPY_ADDRESS, below.translate(0, step));
-             }
-             assert_eq!(buttons(true, flavor, true), native, "{flavor:?} host");
-         }
 diff --git a/src/ui/shell/controller.rs b/src/ui/shell/controller.rs
-index 3e64830..3e7437b 100644
+index 3e648308..3e7437b6 100644
 --- a/src/ui/shell/controller.rs
 +++ b/src/ui/shell/controller.rs
 @@ -298,6 +298,17 @@ impl DialogController {
@@ -11770,10 +11768,10 @@ index 3e64830..3e7437b 100644
      pub fn on_input(&mut self, event: InputEvent) -> bool {
          if self.stack.is_empty() {
 diff --git a/src/ui/shell/modal.rs b/src/ui/shell/modal.rs
-index 29d474a..ff15694 100644
+index aa27747b..c1256c71 100644
 --- a/src/ui/shell/modal.rs
 +++ b/src/ui/shell/modal.rs
-@@ -763,6 +763,53 @@ pub fn lan_create_game_layout(screen_w: i32, screen_h: i32) -> LanCreateGameLayo
+@@ -731,6 +731,53 @@ pub fn lan_create_game_layout(screen_w: i32, screen_h: i32) -> LanCreateGameLayo
      }
  }
  
@@ -11828,7 +11826,7 @@ index 29d474a..ff15694 100644
  /// shell mapping, as [`wol_create_game_layout_on`].
  pub fn wol_channel_password_layout_on(w: i32, h: i32, scale: geom::ShellScale) -> WolPageLayout {
 diff --git a/src/ui/skirmish_shell/choose_map_page.rs b/src/ui/skirmish_shell/choose_map_page.rs
-index c24262c..fd30b49 100644
+index c24262c5..fd30b496 100644
 --- a/src/ui/skirmish_shell/choose_map_page.rs
 +++ b/src/ui/skirmish_shell/choose_map_page.rs
 @@ -374,6 +374,45 @@ pub fn pointer(
@@ -11878,7 +11876,7 @@ index c24262c..fd30b49 100644
  pub fn poll(
      controller: &mut DialogController,
 diff --git a/src/ui/skirmish_shell/page.rs b/src/ui/skirmish_shell/page.rs
-index 51ea09e..5ddcd64 100644
+index 51ea09e8..5ddcd649 100644
 --- a/src/ui/skirmish_shell/page.rs
 +++ b/src/ui/skirmish_shell/page.rs
 @@ -814,14 +814,35 @@ pub fn wheel(
@@ -11971,10 +11969,10 @@ index 51ea09e..5ddcd64 100644
      true
  }
 diff --git a/src/ui/skirmish_shell/state.rs b/src/ui/skirmish_shell/state.rs
-index 84f7d5b..eb5a2bb 100644
+index 7f426f6f..b1a8737f 100644
 --- a/src/ui/skirmish_shell/state.rs
 +++ b/src/ui/skirmish_shell/state.rs
-@@ -209,6 +209,9 @@ pub enum SkirmishAiRowType {
+@@ -207,6 +207,9 @@ pub enum SkirmishAiRowType {
      Easy,
      Normal,
      Hard,
@@ -11984,7 +11982,7 @@ index 84f7d5b..eb5a2bb 100644
  }
  
  impl SkirmishAiRowType {
-@@ -218,11 +221,12 @@ impl SkirmishAiRowType {
+@@ -216,11 +219,12 @@ impl SkirmishAiRowType {
              Self::Easy => 2,
              Self::Normal => 1,
              Self::Hard => 0,
@@ -11998,7 +11996,7 @@ index 84f7d5b..eb5a2bb 100644
      }
  
      pub const fn difficulty(self) -> Option<AiDifficulty> {
-@@ -231,6 +235,7 @@ impl SkirmishAiRowType {
+@@ -229,6 +233,7 @@ impl SkirmishAiRowType {
              Self::Easy => Some(AiDifficulty::Easy),
              Self::Normal => Some(AiDifficulty::Normal),
              Self::Hard => Some(AiDifficulty::Hard),
@@ -12006,7 +12004,7 @@ index 84f7d5b..eb5a2bb 100644
          }
      }
  
-@@ -240,6 +245,7 @@ impl SkirmishAiRowType {
+@@ -238,6 +243,7 @@ impl SkirmishAiRowType {
              Self::Easy => ("GUI:AIEasy", "Easy"),
              Self::Normal => ("GUI:AINormal", "Normal"),
              Self::Hard => ("GUI:AIHard", "Hard"),
@@ -12015,7 +12013,7 @@ index 84f7d5b..eb5a2bb 100644
      }
  }
 diff --git a/src/ui/skirmish_shell/state/choose_map.rs b/src/ui/skirmish_shell/state/choose_map.rs
-index 191665a..0008507 100644
+index 11568414..f4bec2b7 100644
 --- a/src/ui/skirmish_shell/state/choose_map.rs
 +++ b/src/ui/skirmish_shell/state/choose_map.rs
 @@ -697,6 +697,50 @@ impl ChooseMapModalState {
@@ -12069,7 +12067,7 @@ index 191665a..0008507 100644
      /// Rebuild the map list for the selected game type and reselect the map
      /// whose name matches the highlighted one (`[0xAC0EC8]`; the last match
      /// wins, row 0 when none), scrolled to the top (`0x005E6C81..0x005E6D43`).
-@@ -1876,4 +1920,51 @@ mod tests {
+@@ -1273,4 +1317,51 @@ mod tests {
          assert_eq!(modal.selected_mode.id, 3);
          assert_eq!(modal.selected_mode_row(), None);
      }
@@ -12122,7 +12120,7 @@ index 191665a..0008507 100644
 +    }
  }
 diff --git a/src/ui/skirmish_shell/state/combos.rs b/src/ui/skirmish_shell/state/combos.rs
-index 68fbae3..0fade49 100644
+index 68fbae3d..0fade49f 100644
 --- a/src/ui/skirmish_shell/state/combos.rs
 +++ b/src/ui/skirmish_shell/state/combos.rs
 @@ -77,6 +77,7 @@ pub fn combo_items(
@@ -12134,7 +12132,7 @@ index 68fbae3..0fade49 100644
          .into_iter()
          .map(SkirmishComboItem::AiType)
 diff --git a/src/ui/skirmish_shell/state/hit_test.rs b/src/ui/skirmish_shell/state/hit_test.rs
-index 010478b..6a19fb2 100644
+index 010478b4..6a19fb28 100644
 --- a/src/ui/skirmish_shell/state/hit_test.rs
 +++ b/src/ui/skirmish_shell/state/hit_test.rs
 @@ -182,6 +182,7 @@ fn status_help_key_for_ai_row_type(row_type: SkirmishAiRowType) -> Option<&'stat
@@ -12146,7 +12144,7 @@ index 010478b..6a19fb2 100644
  }
  
 diff --git a/src/ui/skirmish_shell/state/launch.rs b/src/ui/skirmish_shell/state/launch.rs
-index 8b9de9d..3a5b3fa 100644
+index 8b9de9d1..3a5b3fac 100644
 --- a/src/ui/skirmish_shell/state/launch.rs
 +++ b/src/ui/skirmish_shell/state/launch.rs
 @@ -153,11 +153,15 @@ pub fn pack_launch_session_without_start_validation(
@@ -12184,62 +12182,31 @@ index 8b9de9d..3a5b3fa 100644
 +    Ok(session)
  }
 diff --git a/src/ui/skirmish_shell/state/tests.rs b/src/ui/skirmish_shell/state/tests.rs
-index 5b80aef..672f431 100644
+index 895ba0ca..a14e848c 100644
 --- a/src/ui/skirmish_shell/state/tests.rs
 +++ b/src/ui/skirmish_shell/state/tests.rs
-@@ -621,7 +621,7 @@ fn player_name_press_selects_it_and_typing_replaces_it_within_nineteen_bytes() {
-     handle_option_mouse_up(&mut shell);
-     let typed = |shell: &mut SkirmishShellState, event| {
-         PAGE.with_borrow_mut(|(controller, _, _)| {
--            page::key(controller, shell, Some(event), |t| t.len() as u32 * 6)
-+            page::key(controller, shell, &[], Some(event), |t| t.len() as u32 * 6)
-         })
-     };
-     assert!(typed(
-@@ -647,7 +647,7 @@ fn player_name_press_while_focused_selects_it_again() {
-     let typed = |shell: &mut SkirmishShellState, text: &str| {
-         let event = vera20k_gui::InputEvent::Text(text.into());
-         PAGE.with_borrow_mut(|(controller, _, _)| {
--            page::key(controller, shell, Some(event), |t| t.len() as u32)
-+            page::key(controller, shell, &[], Some(event), |t| t.len() as u32)
-         })
-     };
-     click(&mut shell);
-@@ -2133,7 +2133,7 @@ fn dropdown_hover_uses_scrolled_rows_and_only_click_commits_the_choice() {
+@@ -452,3 +452,42 @@ fn saved_setup_keeps_computer_rows_scrolled_out_of_view() {
+     assert_eq!(loaded.opponents[28].row_type, SkirmishAiRowType::Hard);
+     assert_eq!(SkirmishSavedSetup::capture(&loaded, &maps), saved);
  }
- 
- #[test]
--fn dropdown_wheel_is_inert_and_content_click_uses_top_index() {
++
++#[test]
 +fn dropdown_wheel_scrolls_open_popup_and_keyboard_enter_commits_choice() {
-     let layout = compute_layout(800, 600);
-     let mut shell = controlled_country_shell();
-     let maps = [test_map_entry("map.mmx")];
-@@ -2141,24 +2141,34 @@ fn dropdown_wheel_is_inert_and_content_click_uses_top_index() {
- 
-     handle_option_mouse_down(&mut shell, &layout, &maps, rect.x + rect.w - 1, rect.y + 1);
-     assert_eq!(drain_sounds(), vec![PageCue::ComboOpen]);
--    // No verified retail wheel-scroll: the wheel neither consumes the event
--    // nor moves the open dropdown's top index.
--    assert!(!handle_option_mouse_wheel(&mut shell, &maps, -1.0));
++    let layout = compute_layout(800, 600);
++    let mut shell = controlled_country_shell();
++    let maps = [test_map_entry("map.mmx")];
++    let rect = layout.rows.side_combos[0];
++
++    handle_option_mouse_down(&mut shell, &layout, &maps, rect.x + rect.w - 1, rect.y + 1);
++    assert_eq!(drain_sounds(), vec![PageCue::ComboOpen]);
 +    // CNC_V2.5: mouse wheel scrolls open combo drop-downs cleanly.
 +    assert!(handle_option_mouse_wheel(&mut shell, &maps, -1.0));
 +    let scrolled_top = open_combo_dropdown(&shell).unwrap().top_index;
 +    assert!(scrolled_top > 0, "wheel down should advance top_index");
 +    // Wheel back up to row 0.
 +    assert!(handle_option_mouse_wheel(&mut shell, &maps, 1.0));
-     assert_eq!(open_combo_dropdown(&shell).unwrap().top_index, 0);
--    assert!(drain_sounds().is_empty());
- 
--    let content =
--        combo_dropdown_content_rect(&shell, &layout, &maps, SkirmishComboId::Side(0)).unwrap();
--    handle_option_mouse_down(&mut shell, &layout, &maps, content.x + 2, content.y + 1);
--
--    assert_eq!(
--        selected_combo_item(&shell, SkirmishComboId::Side(0)),
--        combo_items(&shell, &maps, SkirmishComboId::Side(0))
--            .first()
--            .copied()
--    );
++    assert_eq!(open_combo_dropdown(&shell).unwrap().top_index, 0);
++
 +    // CNC_V2.5: Down + Enter via page::key must commit the highlighted item.
 +    let items = combo_items(&shell, &maps, SkirmishComboId::Side(0));
 +    let initial = selected_combo_item(&shell, SkirmishComboId::Side(0));
@@ -12256,16 +12223,13 @@ index 5b80aef..672f431 100644
 +    };
 +    assert!(send_key(&mut shell, vera20k_gui::Key::Down));
 +    assert!(send_key(&mut shell, vera20k_gui::Key::Enter));
-     assert_eq!(open_combo_dropdown(&shell), None);
--    assert_eq!(drain_sounds(), vec![PageCue::ComboClose]);
++    assert_eq!(open_combo_dropdown(&shell), None);
 +    let picked = selected_combo_item(&shell, SkirmishComboId::Side(0));
 +    assert_ne!(picked, initial, "Enter must apply the highlighted dropdown item");
 +    assert!(picked.is_some_and(|p| items.contains(&p)));
- }
- 
- #[test]
++}
 diff --git a/src/util/config.rs b/src/util/config.rs
-index 1ace769..678934a 100644
+index de37df55..96e77086 100644
 --- a/src/util/config.rs
 +++ b/src/util/config.rs
 @@ -79,10 +79,11 @@ pub struct PathsConfig {
@@ -12511,10 +12475,10 @@ index 1ace769..678934a 100644
  fn section_name(line: &str) -> Option<&str> {
      let header = line.split('#').next().unwrap_or_default().trim_end();
 diff --git a/src/util/mod.rs b/src/util/mod.rs
-index 1412789..182b655 100644
+index 7bdbc7b9..7c9cee0c 100644
 --- a/src/util/mod.rs
 +++ b/src/util/mod.rs
-@@ -44,6 +44,7 @@ pub mod logging;
+@@ -45,6 +45,7 @@ pub mod logging;
  pub mod lookup_hash;
  pub mod mod_definition;
  pub mod mod_package;
@@ -12523,7 +12487,7 @@ index 1412789..182b655 100644
  pub(crate) mod native_ballistics;
  pub mod native_color;
 diff --git a/src/util/mod_definition.rs b/src/util/mod_definition.rs
-index fde3803..2ea0f20 100644
+index fde3803d..2ea0f20e 100644
 --- a/src/util/mod_definition.rs
 +++ b/src/util/mod_definition.rs
 @@ -252,6 +252,14 @@ impl ModDefinition {
@@ -12542,7 +12506,7 @@ index fde3803..2ea0f20 100644
  
  fn stock_files() -> IniRootConfig {
 diff --git a/src/util/mod_package.rs b/src/util/mod_package.rs
-index 32b6bd6..5d7b5ec 100644
+index 738a419e..9559abdd 100644
 --- a/src/util/mod_package.rs
 +++ b/src/util/mod_package.rs
 @@ -42,6 +42,11 @@ impl ModFolder {
@@ -12559,7 +12523,7 @@ index 32b6bd6..5d7b5ec 100644
      pub fn open(dir: &Path, stop: Option<&AtomicBool>) -> io::Result<Self> {
 diff --git a/src/util/mod_stack.rs b/src/util/mod_stack.rs
 new file mode 100644
-index 0000000..111e697
+index 00000000..111e697e
 --- /dev/null
 +++ b/src/util/mod_stack.rs
 @@ -0,0 +1,574 @@

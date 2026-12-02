@@ -51,6 +51,15 @@ if (Test-Path $i18nDir) {
     }
 }
 
+$extraModsDir = Join-Path $root "assets\mods"
+if (Test-Path $extraModsDir) {
+    Get-ChildItem -Path $extraModsDir -Directory | ForEach-Object {
+        $dstMod = Join-Path "$distDir\Mods" $_.Name
+        New-Item -ItemType Directory -Force -Path $dstMod | Out-Null
+        Copy-Item -Path (Join-Path $_.FullName "*") -Destination $dstMod -Recurse -Force
+    }
+}
+
 $aiSrcDir = Join-Path $root "ai"
 $aiDstDir = Join-Path $distDir "ai"
 if (Test-Path $aiSrcDir) {
@@ -92,7 +101,7 @@ $cfgLines = @(
     "[paths]",
     "ra2_dir = `"$ra2ConfigValue`"",
     "settings_dir = `".`"",
-    "mods = [`"CNC_HD`", `"Mod_RomanovsVengeance`", `"Mod_SmartAI`"]",
+    "mods = [`"CNC_HD`", `"Mod_RomanovsVengeance`", `"Mod_SmartAI`", `"Mod_CustomRules`"]",
     "",
     "[ini]",
     "profile = `"yr`"",
@@ -171,8 +180,10 @@ if ($CreateZip -or $CreatePatchZip -or -not (Test-Path $veraIniPath)) {
         "TerrainDeformation=yes",
         "PostEnhance=1",
         "[Skirmish]",
+        "GameSpeed=1",
         "UnitCount=0",
         "[LAN]",
+        "GameSpeed=1",
         "UnitCount=0",
         ""
     ) -join "`r`n"

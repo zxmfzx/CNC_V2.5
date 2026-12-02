@@ -148,16 +148,30 @@ def _cmd_order(args):
 
 def _start_executor(house: str, interval: float) -> int:
     script = AI_DIR / "cnc_tactical_executor.py"
-    creationflags = 0
+    cmd = [sys.executable, str(script), "--house", house, "--interval", str(interval)]
     if os.name == "nt":
-        creationflags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-    proc = subprocess.Popen(
-        [sys.executable, str(script), "--house", house, "--interval", str(interval)],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        creationflags=creationflags,
-        cwd=str(AI_DIR),
-    )
+        breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0x01000000)
+        flags_try = [
+            subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | breakaway,
+            subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS,
+        ]
+        proc = None
+        for flags in flags_try:
+            try:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=flags,
+                    cwd=str(AI_DIR),
+                )
+                break
+            except OSError:
+                continue
+        if proc is None:
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(AI_DIR))
+    else:
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(AI_DIR))
     _pid_file(house).write_text(str(proc.pid), encoding="utf-8")
     return proc.pid
 
@@ -217,18 +231,32 @@ def _party_watch(interval: float) -> None:
 
     procs: dict[str, subprocess.Popen] = {}
     active_match_id = None
+    ended_streak = 0
     try:
         while True:
             time.sleep(0.5)
             st = get_status()
-            if not st.get("ok") or not st.get("in_match"):
-                if procs:
+            if not st.get("ok"):
+                # Transient HTTP timeout/glitch: never kill live executors immediately!
+                ended_streak += 1
+                if procs and ended_streak >= 12:
+                    print("[party watch] Bridge unreachable for 6s -> stopping executors and re-arming.", flush=True)
+                    _stop_all(procs)
+                    active_match_id = None
+                    saw_reset = True
+                    prev_tick = 0
+                continue
+            if not st.get("in_match"):
+                ended_streak += 1
+                if procs and ended_streak >= 4:
                     print("[party watch] Match ended -> stopping executors and re-arming.", flush=True)
                     _stop_all(procs)
                     active_match_id = None
-                saw_reset = True
-                prev_tick = 0
+                if ended_streak >= 4:
+                    saw_reset = True
+                    prev_tick = 0
                 continue
+            ended_streak = 0
             tick = int(st.get("tick", 0))
             mkey = _mkey(st)
             llm_houses = list(st.get("llm_houses") or [])
@@ -287,10 +315,200 @@ def _party_watch(interval: float) -> None:
         _stop_all(procs)
 
 
+def _party_next(interval: float, no_executors: bool = False, from_watcher: bool = False) -> None:
+    """One-shot match waiter for agent harnesses: blocks until a fresh match with active LLM AI
+    seats begins, prints the launch payload as JSON, and exits 0 so the parent agent wakes up
+    automatically to spawn sub-agents.
+    When `from_watcher=True`, pairs with a persistent `party watch` daemon so executors launch
+    at tick=0 with ZERO delay while this command waits for `watcher_new_match.json`."""
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    ready_file = RUNTIME_DIR / "watcher_new_match.json"
+
+    if from_watcher:
+        init_started = 0.0
+        if ready_file.exists():
+            try:
+                old_data = json.loads(ready_file.read_text(encoding="utf-8"))
+                init_started = float(old_data.get("started_at") or 0.0)
+            except Exception:
+                init_started = 0.0
+        while True:
+            if ready_file.exists():
+                try:
+                    data = json.loads(ready_file.read_text(encoding="utf-8"))
+                    if float(data.get("started_at") or 0.0) > init_started and data.get("cards"):
+                        print(json.dumps(data, ensure_ascii=False, indent=2), flush=True)
+                        return
+                except Exception:
+                    pass
+            time.sleep(0.3)
+
+    def _mkey(st: dict) -> str:
+        return f"{st.get('map_size')}|{'/'.join(h['name'] + ':' + h['country'] for h in st.get('houses', []))}"
+
+    init_st = get_status()
+    in_old_match = bool(init_st.get("ok") and init_st.get("in_match"))
+    prev_tick = int(init_st.get("tick", 0)) if in_old_match else 0
+    prev_key = _mkey(init_st) if in_old_match else ""
+    init_alive = [
+        h["name"] for h in init_st.get("houses", []) if h.get("is_llm_ai") and not h.get("defeated")
+    ] if in_old_match else []
+    # If already inside an old/late/finished match, wait until it resets to a fresh match
+    saw_reset = not (in_old_match and (prev_tick > 1500 or not init_alive))
+
+    while True:
+        st = get_status()
+        if not st.get("ok") or not st.get("in_match"):
+            saw_reset = True
+            prev_tick = 0
+            time.sleep(0.5)
+            continue
+        tick = int(st.get("tick", 0))
+        mkey = _mkey(st)
+        llm_houses = list(st.get("llm_houses") or [])
+        if tick < prev_tick or (prev_key and mkey != prev_key):
+            saw_reset = True
+        prev_tick = tick
+        prev_key = mkey
+        alive_llms = [h["name"] for h in st.get("houses", []) if h.get("is_llm_ai") and not h.get("defeated")]
+        if saw_reset and llm_houses and alive_llms:
+            cnc_personas.assign_party(llm_houses, mkey, reroll=True)
+            cards = []
+            for h in llm_houses:
+                c = cnc_personas.card(h)
+                if not c:
+                    continue
+                strat = default_strategy()
+                strat.update(c.get("strategy_preset", {}))
+                strat["tricks"] = list(c.get("tricks", []))
+                save_strategy(h, strat)
+                ep = events_path(h)
+                if ep.exists():
+                    ep.unlink()
+                mp = memory_path(h)
+                if mp.exists():
+                    mp.unlink()
+                _stop_executor(h)
+                pid = None if no_executors else _start_executor(h, interval)
+                cards.append(
+                    {k: c[k] for k in ("house", "persona", "voice", "playstyle", "playstyle_summary", "tricks", "chat_cooldown_s", "max_chars")}
+                    | ({"executor_pid": pid} if pid is not None else {})
+                )
+            payload = {
+                "ok": True,
+                "started_at": time.time(),
+                "start_tick": tick,
+                "match_key": mkey,
+                "agents_needed": len(cards),
+                "houses": st.get("houses", []),
+                "llm_houses": llm_houses,
+                "cards": cards,
+            }
+            ready_file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(json.dumps(payload, ensure_ascii=False, indent=2), flush=True)
+            return
+        time.sleep(0.5)
+
+
+def _party_run(interval: float) -> None:
+    """Foreground supervisor for current match's reflex executors (safe inside Windows Job Objects).
+    Runs all LLM seats' `cnc_tactical_executor.py` in-tree, auto-restarts on crash, and exits cleanly
+    when the match ends or all LLM seats are defeated."""
+    st = get_status()
+    if not st.get("ok") or not st.get("in_match"):
+        print("[party run] Not in a match; exiting.", flush=True)
+        return
+    llm_houses = list(st.get("llm_houses") or [])
+    if not llm_houses:
+        print("[party run] No LLM seats in current match; exiting.", flush=True)
+        return
+
+    procs: dict[str, subprocess.Popen] = {}
+
+    def _spawn(h: str) -> subprocess.Popen:
+        _stop_executor(h)
+        p = subprocess.Popen(
+            [sys.executable, str(AI_DIR / "cnc_tactical_executor.py"), "--house", h, "--interval", str(interval)],
+            cwd=str(AI_DIR),
+            env=os.environ.copy(),
+        )
+        _pid_file(h).write_text(str(p.pid), encoding="utf-8")
+        return p
+
+    def _cleanup() -> None:
+        for h, p in list(procs.items()):
+            if p.poll() is None:
+                try:
+                    p.terminate()
+                    p.wait(timeout=2)
+                except Exception:
+                    try:
+                        p.kill()
+                    except Exception:
+                        pass
+            _pid_file(h).unlink(missing_ok=True)
+        procs.clear()
+
+    try:
+        for h in llm_houses:
+            procs[h] = _spawn(h)
+        print(f"[party run] Supervising {len(procs)} executors: { {h: p.pid for h, p in procs.items()} }", flush=True)
+        err_streak = 0
+        ended_streak = 0
+        dead_streak = 0
+        while True:
+            time.sleep(1.0)
+            cur = get_status()
+            if not cur.get("ok"):
+                err_streak += 1
+                if err_streak >= 10:
+                    print("[party run] Bridge unreachable for 10s; stopping executors.", flush=True)
+                    break
+                continue
+            err_streak = 0
+            if not cur.get("in_match"):
+                ended_streak += 1
+                if ended_streak >= 4:
+                    print("[party run] Match ended; stopping executors.", flush=True)
+                    break
+                continue
+            ended_streak = 0
+            houses_list = cur.get("houses") or []
+            if not houses_list:
+                continue
+            alive = [x["name"] for x in houses_list if x.get("is_llm_ai") and not x.get("defeated")]
+            if not alive:
+                dead_streak += 1
+                if dead_streak >= 5:
+                    print("[party run] All LLM seats confirmed defeated (5s); stopping executors.", flush=True)
+                    break
+                continue
+            dead_streak = 0
+            for h in alive:
+                p = procs.get(h)
+                if p is None or p.poll() is not None:
+                    print(f"[party run] Restarting crashed executor for {h}...", flush=True)
+                    procs[h] = _spawn(h)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        _cleanup()
+
+
 def _cmd_party(args):
-    """Detect every LLM AI seat, draw unique persona+playstyle cards, start/stop/watch executors."""
+    """Detect every LLM AI seat, draw unique persona+playstyle cards, start/stop/watch/next/run executors."""
     if args.action == "watch":
         _party_watch(args.interval)
+        return
+    if args.action == "next":
+        _party_next(
+            args.interval,
+            no_executors=bool(getattr(args, "no_executors", False)),
+            from_watcher=bool(getattr(args, "from_watcher", False)),
+        )
+        return
+    if args.action == "run":
+        _party_run(args.interval)
         return
     st = get_status()
     if not st.get("ok") or not st.get("in_match"):
@@ -550,10 +768,12 @@ def main():
     p_ex.add_argument("--interval", type=float, default=0.25)
     p_ex.set_defaults(func=_cmd_executor)
 
-    p_pa = sub.add_parser("party", help="Auto-detect all LLM AI seats, draw persona cards, start/stop/watch executors")
-    p_pa.add_argument("action", choices=["start", "cards", "stop", "watch"])
+    p_pa = sub.add_parser("party", help="Auto-detect all LLM AI seats, draw persona cards, start/stop/watch/next/run executors")
+    p_pa.add_argument("action", choices=["start", "cards", "stop", "watch", "next", "run"])
     p_pa.add_argument("--seed", type=int, default=None)
     p_pa.add_argument("--reroll", action="store_true", help="Redraw cards for this match")
+    p_pa.add_argument("--no-executors", action="store_true", help="For `party next`: draw cards & wake coordinator without spawning detached executors (pair with `party run` daemon)")
+    p_pa.add_argument("--from-watcher", action="store_true", help="For `party next`: pair with persistent `party watch` daemon for zero-delay tick=0 start")
     p_pa.add_argument("--interval", type=float, default=0.25)
     p_pa.set_defaults(func=_cmd_party)
 

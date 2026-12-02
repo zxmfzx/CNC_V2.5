@@ -148,6 +148,11 @@ def _load_mod_archetypes() -> tuple[
 
 
 ENGINEER_TYPES = ("ENGINEER", "SENGINEER", "YENGINEER", "BP_MENG")
+DOG_TYPES = ("ADOG", "DOG")
+CAPTURE_CARRIERS = ("FV", "APC", "HTK", "BFRT")
+HOME_GUARD_TYPES = ("ADOG", "DOG", "BRUTE", "DESO", "E1", "E2", "INIT", "FV", "HTK")
+KEY_BUILDING_TYPES = set(WAR_FACTORIES) | set(TECH_CENTERS) | set(REFINERIES) | {"CAOILD"}
+MCV_NUDGE_OFFSETS = ((3, 0), (-3, 0), (0, 3), (0, -3), (5, 5), (-5, 5), (5, -5), (-5, -5), (7, 0), (0, 7))
 NEUTRAL_TECH_PRIORITY = ("CAOILD", "CAAIRP", "CAHOSP", "CAMACH", "CAOUTP", "CASLAB")
 IDLE_MISSIONS = ("Guard", "AreaGuard", "Sleep", "None", "MissionId(0)", "MissionId(5)", "MissionId(11)")
 DEFENSIVE_BASE_SW = ("ForceShieldSpecial",)
@@ -177,10 +182,13 @@ class TacticalExecutor:
         self.last_attack_time = 0.0
         self.last_skirmish_time = 0.0
         self.last_defend_time = 0.0
+        self.last_anti_cap_time = 0.0
         self.last_retreat_time = 0.0
         self.last_produce_time = 0.0
         self.last_oil_capture_time = 0.0
         self.last_sw_fire: dict[str, float] = {}
+        self.sw_retry_backoff: dict[str, float] = {}
+        self.sold_buildings: set[int] = set()
         self.place_fail_counts: dict[str, int] = {}
         self.blocked_buildings_until: dict[str, float] = {}
         self.engineer_targets: dict[int, int] = {}
@@ -279,13 +287,12 @@ class TacticalExecutor:
                 if tid in SCOUT_UNITS:
                     scouts.append(u)
 
-        # 1. Deploy MCV if we have no Construction Yard (nudge 2 cells if blocked by terrain/crate)
+        # 1. Deploy MCV if we have no Construction Yard (spiral nudge aggressively if blocked!)
         if not has_conyard and mcvs:
             self.mcv_deploy_tries += 1
             mcv = mcvs[0]
-            if self.mcv_deploy_tries % 4 == 0:
-                offsets = [(2, 2), (-2, 2), (2, -2), (-2, -2), (3, 0), (0, 3)]
-                dx, dy = offsets[(self.mcv_deploy_tries // 4) % len(offsets)]
+            if self.mcv_deploy_tries >= 2 and self.mcv_deploy_tries % 2 == 0:
+                dx, dy = MCV_NUDGE_OFFSETS[(self.mcv_deploy_tries // 2 - 1) % len(MCV_NUDGE_OFFSETS)]
                 cx, cy = mcv["cell"]
                 actions.append({"type": "move", "unit_ids": [mcv["id"]], "cell": [max(2, cx + dx), max(2, cy + dy)]})
             else:
@@ -455,7 +462,7 @@ class TacticalExecutor:
             # Harvesters first if below target_harvesters
             # (For Yuri, deployed Slave Miners become YAREFN buildings, so count both!)
             harv_type = pick_available(HARVESTERS, buildable_ids)
-            target_harv = int(strategy.get("target_harvesters") or 2)
+            target_harv = int(strategy.get("target_harvesters") or strategy.get("target_harv") or 2)
             veh_queued = queued_by_cat.get("Vehicle", [])
             effective_harv = len(harvesters) + (b_counts.get("YAREFN", 0) if harv_type == "SMIN" else 0)
             if (
@@ -474,12 +481,19 @@ class TacticalExecutor:
             else:
                 unit_mix = DEFAULT_MIX_BY_POWER.get(faction_power, {}) if faction_power else {}
             # Meme playstyle fallback: only when LLM hasn't taken autonomous control yet.
+            # Never spam attack dogs (they can't damage buildings/vehicles).
             if not llm_active and not strategy.get("unit_mix") and (
                 "mono_unit_spam" in (strategy.get("tricks") or [])
                 or (cnc_personas.card(target_house) or {}).get("playstyle_id") == "gimmick"
             ):
-                cands = [b for b in buildable if b["category"] in ("Infantry", "Vehicle")
-                         and b["type_id"] not in HARVESTERS and "ENG" not in b["type_id"].upper()]
+                cands = [
+                    b
+                    for b in buildable
+                    if b["category"] in ("Infantry", "Vehicle")
+                    and b["type_id"] not in HARVESTERS
+                    and b["type_id"] not in DOG_TYPES
+                    and "ENG" not in b["type_id"].upper()
+                ]
                 if cands:
                     pick = sorted(cands, key=lambda b: (b["category"] != "Vehicle", b["cost"]))[0]
                     unit_mix = {pick["type_id"]: 30}
@@ -522,6 +536,70 @@ class TacticalExecutor:
         active_combat = [
             u for u in combat_units if self.retreated_until.get(u["id"], 0.0) < now
         ]
+
+        # 4.5 Anti-Engineer / Anti-Capture Reflex (0.25s instant response)
+        capture_threats = [
+            e
+            for e in visible_enemies
+            if (
+                e.get("type_id") in ENGINEER_TYPES
+                or "ENG" in str(e.get("type_id", "")).upper()
+                or e.get("type_id") in CAPTURE_CARRIERS
+            )
+        ]
+        if capture_threats and own_buildings:
+            key_buildings = [
+                b
+                for b in own_buildings
+                if b.get("is_conyard") or b.get("type_id") in KEY_BUILDING_TYPES
+            ]
+            for b in key_buildings:
+                b_cell = b["cell"]
+                near_capturers = [
+                    e for e in capture_threats if dist2(e["cell"], b_cell) <= 12 * 12
+                ]
+                if not near_capturers:
+                    continue
+                # Prioritize actual engineers over carriers
+                closest_cap = min(
+                    near_capturers,
+                    key=lambda e: (
+                        0
+                        if (e.get("type_id") in ENGINEER_TYPES or "ENG" in str(e.get("type_id", "")).upper())
+                        else 1,
+                        dist2(e["cell"], b_cell),
+                    ),
+                )
+                is_actual_eng = (
+                    closest_cap.get("type_id") in ENGINEER_TYPES
+                    or "ENG" in str(closest_cap.get("type_id", "")).upper()
+                )
+                near_defenders = [
+                    u for u in active_combat if dist2(u["cell"], b_cell) <= 24 * 24
+                ]
+                immediate_saviors = [
+                    u for u in near_defenders if dist2(u["cell"], b_cell) <= 10 * 10
+                ]
+                if (
+                    is_actual_eng
+                    and not immediate_saviors
+                    and dist2(closest_cap["cell"], b_cell) <= 3 * 3
+                    and b.get("id") not in self.sold_buildings
+                    and b.get("type_id") != "CAOILD"
+                ):
+                    self.sold_buildings.add(b["id"])
+                    actions.append({"type": "sell_building", "building_id": b["id"]})
+                    break
+                if near_defenders and now - self.last_anti_cap_time >= 1.2:
+                    self.last_anti_cap_time = now
+                    actions.append(
+                        {
+                            "type": "attack_target",
+                            "unit_ids": [u["id"] for u in near_defenders],
+                            "target_id": closest_cap["id"],
+                        }
+                    )
+                    break
 
         # 5. Base Defense (highest tactical priority!)
         base_threats = [e for e in visible_enemies if dist2(e["cell"], base_center) <= 22 * 22]
@@ -607,14 +685,28 @@ class TacticalExecutor:
 
                 if target_cell:
                     self.last_attack_time = now
-                    attackers = [u["id"] for u in active_combat]
-                    actions.append(
-                        {
-                            "type": "attack_move",
-                            "unit_ids": attackers,
-                            "cell": target_cell,
-                        }
-                    )
+                    # Reserve up to 2 close-to-base anti-infantry guards so the base isn't completely empty
+                    home_guard_ids: set[int] = set()
+                    if stance != "all_in" and len(active_combat) >= 5:
+                        guard_cands = sorted(
+                            [
+                                u
+                                for u in active_combat
+                                if u.get("type_id") in HOME_GUARD_TYPES
+                                and dist2(u["cell"], base_center) <= 18 * 18
+                            ],
+                            key=lambda u: dist2(u["cell"], base_center),
+                        )
+                        home_guard_ids = {u["id"] for u in guard_cands[:2]}
+                    attackers = [u["id"] for u in active_combat if u["id"] not in home_guard_ids]
+                    if attackers:
+                        actions.append(
+                            {
+                                "type": "attack_move",
+                                "unit_ids": attackers,
+                                "cell": target_cell,
+                            }
+                        )
             elif (
                 not manual_army
                 and stance != "defend"
@@ -622,7 +714,12 @@ class TacticalExecutor:
                 and now - self.last_skirmish_time >= 3.5 + random.uniform(0.0, 0.5)
             ):
                 # Proactive skirmish: don't let idle combat units stand frozen while building up!
-                idle_combat = [u for u in active_combat if u.get("mission") in IDLE_MISSIONS]
+                # Keep dogs at home / scouting rather than feeding them 1-by-1 into enemy tanks/pillboxes.
+                idle_combat = [
+                    u
+                    for u in active_combat
+                    if u.get("mission") in IDLE_MISSIONS and u.get("type_id") not in DOG_TYPES
+                ]
                 if idle_combat and visible_enemies:
                     self.last_skirmish_time = now
                     nearest_e = min(visible_enemies, key=lambda e: dist2(e["cell"], base_center))
@@ -634,12 +731,17 @@ class TacticalExecutor:
                         }
                     )
 
-        # 8. Superweapons (throttled 5s per SW + proper self/defensive vs offensive targeting!)
+        # 8. Superweapons (exponential backoff if firing fails so we don't spam every 5s)
+        ready_sw_ids = {sw["type_id"] for sw in superweapons if sw.get("ready")}
+        for old_sw in list(self.sw_retry_backoff):
+            if old_sw not in ready_sw_ids:
+                self.sw_retry_backoff.pop(old_sw, None)
         for sw in superweapons:
             if not sw.get("ready"):
                 continue
             sw_id = sw["type_id"]
-            if now - self.last_sw_fire.get(sw_id, 0.0) < 5.0:
+            cooldown = self.sw_retry_backoff.get(sw_id, 5.0)
+            if now - self.last_sw_fire.get(sw_id, 0.0) < cooldown:
                 continue
             sw_cell = strategy.get("superweapon_cell")
             if sw_id in DEFENSIVE_BASE_SW:
@@ -673,6 +775,7 @@ class TacticalExecutor:
                     sw_cell = target_e["cell"]
             if sw_cell:
                 self.last_sw_fire[sw_id] = now
+                self.sw_retry_backoff[sw_id] = min(30.0, self.sw_retry_backoff.get(sw_id, 5.0) * 2.0)
                 actions.append(
                     {
                         "type": "fire_superweapon",
